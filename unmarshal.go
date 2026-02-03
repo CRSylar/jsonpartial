@@ -359,7 +359,7 @@ func unmarshalMap(data []byte, rv reflect.Value) error {
 	for keyStr, rawValue := range rawMap {
 		// Parse key
 		key := reflect.New(keyType).Elem()
-		if err := json.Unmarshal([]byte(fmt.Sprintf("%q", keyStr)), key.Addr().Interface()); err != nil {
+		if err := json.Unmarshal(fmt.Appendf(nil, "%q", keyStr), key.Addr().Interface()); err != nil {
 			return err
 		}
 
