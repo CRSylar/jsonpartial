@@ -6,7 +6,7 @@ import (
 )
 
 func TestUnmarshalBasicStruct(t *testing.T) {
-	// JSON with all fields including input-only
+	// JSON with all fields including unmarshalonly-only
 	data := []byte(`{
 		"id": "123",
 		"name": "Test Task",
@@ -19,9 +19,9 @@ func TestUnmarshalBasicStruct(t *testing.T) {
 		t.Fatalf("Unmarshal failed: %v", err)
 	}
 
-	// ID should NOT be set (output-only field)
+	// ID should NOT be set (marshalonly-only field)
 	if simple.ID != "" {
-		t.Errorf("Expected ID to be empty (output-only), got %q", simple.ID)
+		t.Errorf("Expected ID to be empty (marshalonly-only), got %q", simple.ID)
 	}
 
 	// Name should be set (normal field)
@@ -29,7 +29,7 @@ func TestUnmarshalBasicStruct(t *testing.T) {
 		t.Errorf("Expected Name to be 'Test Task', got %q", simple.Name)
 	}
 
-	// Description should be set (input-only field)
+	// Description should be set (unmarshalonly-only field)
 	if simple.Description != "This is a test" {
 		t.Errorf("Expected Description to be 'This is a test', got %q", simple.Description)
 	}
@@ -53,7 +53,7 @@ func TestUnmarshalNestedStruct(t *testing.T) {
 
 	// Nested struct fields
 	if nested.Simple.ID != "" {
-		t.Errorf("Expected nested ID to be empty (output-only), got %q", nested.Simple.ID)
+		t.Errorf("Expected nested ID to be empty (marshalonly-only), got %q", nested.Simple.ID)
 	}
 	if nested.Simple.Name != "Nested Task" {
 		t.Errorf("Expected nested Name to be 'Nested Task', got %q", nested.Simple.Name)
@@ -64,7 +64,7 @@ func TestUnmarshalNestedStruct(t *testing.T) {
 
 	// Top-level field
 	if nested.Count != 0 {
-		t.Errorf("Expected Count to be 0 (output-only), got %d", nested.Count)
+		t.Errorf("Expected Count to be 0 (marshalonly-only), got %d", nested.Count)
 	}
 }
 
@@ -152,7 +152,7 @@ func TestUnmarshalPointer(t *testing.T) {
 	}
 
 	if withPointer.Item.ID != "" {
-		t.Errorf("Expected Item ID to be empty (output-only), got %q", withPointer.Item.ID)
+		t.Errorf("Expected Item ID to be empty (marshalonly-only), got %q", withPointer.Item.ID)
 	}
 	if withPointer.Item.Name != "Test" {
 		t.Errorf("Expected Item Name to be 'Test', got %q", withPointer.Item.Name)
@@ -186,9 +186,9 @@ func TestUnmarshalEmbeddedStruct(t *testing.T) {
 		t.Fatalf("Unmarshal failed: %v", err)
 	}
 
-	// Embedded ID should NOT be set (inherited output tag from Base)
+	// Embedded ID should NOT be set (inherited marshalonly tag from Base)
 	if embedded.ID != "" {
-		t.Errorf("Expected embedded ID to be empty (output-only), got %q", embedded.ID)
+		t.Errorf("Expected embedded ID to be empty (marshalonly-only), got %q", embedded.ID)
 	}
 
 	// Name should be set (no directional tag)
@@ -196,7 +196,7 @@ func TestUnmarshalEmbeddedStruct(t *testing.T) {
 		t.Errorf("Expected embedded Name to be 'Embedded Name', got %q", embedded.Name)
 	}
 
-	// Description should be set (input-only)
+	// Description should be set (unmarshalonly-only)
 	if embedded.Description != "Embedded Desc" {
 		t.Errorf("Expected embedded Description to be 'Embedded Desc', got %q", embedded.Description)
 	}
@@ -254,19 +254,19 @@ func TestUnmarshalPrimitives(t *testing.T) {
 	}
 }
 
-func TestUnmarshalInvalidInput(t *testing.T) {
+func TestUnmarshalInvalidunmarshalonly(t *testing.T) {
 	// Test with non-pointer
 	var simple Simple
 	err := Unmarshal([]byte(`{}`), simple)
 	if err == nil {
-		t.Error("Expected error for non-pointer input, got none")
+		t.Error("Expected error for non-pointer unmarshalonly, got none")
 	}
 
 	// Test with nil pointer
 	var nilPtr *Simple
 	err = Unmarshal([]byte(`{}`), nilPtr)
 	if err == nil {
-		t.Error("Expected error for nil pointer input, got none")
+		t.Error("Expected error for nil pointer unmarshalonly, got none")
 	}
 }
 
@@ -285,15 +285,15 @@ func TestUnmarshalConflictingTags(t *testing.T) {
 
 // BadStruct for testing error cases
 type BadStruct struct {
-	Field string `json:"field,output,omitempty"`
+	Field string `json:"field,marshalonly,omitempty"`
 }
 
 // Special struct for testing both marshal and unmarshal together
 type RoundTripStruct struct {
-	ID          string `json:"id,output"`
+	ID          string `json:"id,marshalonly"`
 	Name        string `json:"name"`
-	Description string `json:"description,input"`
-	Secret      string `json:"secret,output"` // output-only field
+	Description string `json:"description,unmarshalonly"`
+	Secret      string `json:"secret,marshalonly"` // marshalonly-only field
 }
 
 func TestMarshalUnmarshalRoundTrip(t *testing.T) {
@@ -311,24 +311,24 @@ func TestMarshalUnmarshalRoundTrip(t *testing.T) {
 	}
 
 	// Verify marshaled content
-	var marshaled map[string]interface{}
+	var marshaled map[string]any
 	if err := json.Unmarshal(data, &marshaled); err != nil {
 		t.Fatalf("Failed to parse marshaled data: %v", err)
 	}
 
-	// Should have id, name, secret (all output or normal)
+	// Should have id, name, secret (all marshalonly or normal)
 	if _, ok := marshaled["id"]; !ok {
-		t.Error("Expected 'id' in marshaled output")
+		t.Error("Expected 'id' in marshaled marshalonly")
 	}
 	if _, ok := marshaled["name"]; !ok {
-		t.Error("Expected 'name' in marshaled output")
+		t.Error("Expected 'name' in marshaled marshalonly")
 	}
 	if _, ok := marshaled["secret"]; !ok {
-		t.Error("Expected 'secret' in marshaled output")
+		t.Error("Expected 'secret' in marshaled marshalonly")
 	}
-	// Should NOT have description (input-only)
+	// Should NOT have description (unmarshalonly-only)
 	if _, ok := marshaled["description"]; ok {
-		t.Error("Expected 'description' NOT in marshaled output")
+		t.Error("Expected 'description' NOT in marshaled marshalonly")
 	}
 
 	// Verify secret value
@@ -343,7 +343,7 @@ func TestMarshalUnmarshalRoundTrip(t *testing.T) {
 		t.Fatalf("Unmarshal failed: %v", err)
 	}
 
-	// ID should NOT be set (was in output but not allowed in input)
+	// ID should NOT be set (was in marshalonly but not allowed in unmarshalonly)
 	if roundTrip.ID != "" {
 		t.Errorf("Expected ID to be empty after unmarshal, got %q", roundTrip.ID)
 	}
@@ -355,9 +355,9 @@ func TestMarshalUnmarshalRoundTrip(t *testing.T) {
 	if roundTrip.Description != "" {
 		t.Errorf("Expected Description to be empty, got %q", roundTrip.Description)
 	}
-	// Secret should be empty (output-only with dash tag)
+	// Secret should be empty (marshalonly-only with dash tag)
 	if roundTrip.Secret != "" {
-		t.Errorf("Expected Secret to be empty (output-only), got %q", roundTrip.Secret)
+		t.Errorf("Expected Secret to be empty (marshalonly-only), got %q", roundTrip.Secret)
 	}
 }
 
@@ -391,7 +391,7 @@ func TestUnmarshalPartialFields(t *testing.T) {
 		t.Fatalf("Unmarshal failed: %v", err)
 	}
 
-	// ID should remain unchanged (output-only, not in JSON)
+	// ID should remain unchanged (marshalonly-only, not in JSON)
 	if simple.ID != "existing-id" {
 		t.Errorf("Expected ID to remain 'existing-id', got %q", simple.ID)
 	}

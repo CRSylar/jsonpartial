@@ -38,7 +38,7 @@ func unmarshalStruct(data []byte, rv reflect.Value) error {
 		return err
 	}
 
-	// Filter out output-only fields
+	// Filter out marshalonly-only fields
 	if err := filterStructFields(rawMap, rv.Type(), FieldTag{}); err != nil {
 		return err
 	}
@@ -52,7 +52,7 @@ func unmarshalStruct(data []byte, rv reflect.Value) error {
 	return json.Unmarshal(filteredData, rv.Addr().Interface())
 }
 
-// filterStructFields removes output-only fields from rawMap based on struct type
+// filterStructFields removes marshalonly-only fields from rawMap based on struct type
 func filterStructFields(rawMap map[string]json.RawMessage, rt reflect.Type, inheritedTag FieldTag) error {
 	for i := 0; i < rt.NumField(); i++ {
 		field := rt.Field(i)
@@ -67,11 +67,11 @@ func filterStructFields(rawMap map[string]json.RawMessage, rt reflect.Type, inhe
 		}
 
 		// Inherit tags from parent embedded field
-		if inheritedTag.HasOutput {
-			ft.HasOutput = true
+		if inheritedTag.Hasmarsharlonly {
+			ft.Hasmarsharlonly = true
 		}
-		if inheritedTag.HasInput {
-			ft.HasInput = true
+		if inheritedTag.Hasunmarshalonly {
+			ft.Hasunmarshalonly = true
 		}
 
 		// Get the key name
@@ -291,8 +291,8 @@ func filterStructFields(rawMap map[string]json.RawMessage, rt reflect.Type, inhe
 			continue
 		}
 
-		// Skip fields that shouldn't be unmarshaled (output-only or ignored)
-		if ft.MustBeIgnored || ft.HasOutput {
+		// Skip fields that shouldn't be unmarshaled (marshalonly-only or ignored)
+		if ft.MustBeIgnored || ft.Hasmarsharlonly {
 			delete(rawMap, key)
 		}
 	}

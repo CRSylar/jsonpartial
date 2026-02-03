@@ -61,7 +61,7 @@ func marshalStruct(rv reflect.Value) (map[string]any, error) {
 			continue
 		}
 
-		if ft.MustBeIgnored || ft.HasInput {
+		if ft.MustBeIgnored || ft.Hasunmarshalonly {
 			continue
 		}
 
@@ -97,11 +97,11 @@ func marshalEmbeddedStruct(rv reflect.Value, rt reflect.Type, parentTag FieldTag
 
 		// If parent embedded field has a directional tag, it should be inherited
 		// but child field's own tag takes precedence
-		if parentTag.HasInput {
-			ft.HasInput = true
+		if parentTag.Hasunmarshalonly {
+			ft.Hasunmarshalonly = true
 		}
-		if parentTag.HasOutput {
-			ft.HasOutput = true
+		if parentTag.Hasmarsharlonly {
+			ft.Hasmarsharlonly = true
 		}
 
 		// Handle nested embedded structs recursively
@@ -112,7 +112,7 @@ func marshalEmbeddedStruct(rv reflect.Value, rt reflect.Type, parentTag FieldTag
 			continue
 		}
 
-		if ft.MustBeIgnored || ft.HasInput {
+		if ft.MustBeIgnored || ft.Hasunmarshalonly {
 			continue
 		}
 

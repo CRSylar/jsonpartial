@@ -7,14 +7,14 @@ import (
 
 // Test structs
 type Simple struct {
-	ID          string `json:"id,output"`
+	ID          string `json:"id,marshalonly"`
 	Name        string `json:"name"`
-	Description string `json:"description,input"`
+	Description string `json:"description,unmarshalonly"`
 }
 
 type Nested struct {
 	Simple Simple `json:"simple"`
-	Count  int    `json:"count,output"`
+	Count  int    `json:"count,marshalonly"`
 }
 
 type WithSlice struct {
@@ -30,13 +30,13 @@ type WithPointer struct {
 }
 
 type Base struct {
-	ID   string `json:"id,output"`
+	ID   string `json:"id,marshalonly"`
 	Name string `json:"name"`
 }
 
 type Embedded struct {
 	Base
-	Description string `json:"description,input"`
+	Description string `json:"description,unmarshalonly"`
 }
 
 type Ignored struct {
@@ -64,8 +64,8 @@ func TestMarshalBasicStruct(t *testing.T) {
 		t.Fatalf("Marshal failed: %v", err)
 	}
 
-	// Should only contain id and name (description has input tag, should be excluded)
-	var result map[string]interface{}
+	// Should only contain id and name (description has unmarshalonly tag, should be excluded)
+	var result map[string]any
 	if err := json.Unmarshal(data, &result); err != nil {
 		t.Fatalf("Failed to unmarshal result: %v", err)
 	}
@@ -77,7 +77,7 @@ func TestMarshalBasicStruct(t *testing.T) {
 		t.Error("Expected 'name' field to be present")
 	}
 	if _, ok := result["description"]; ok {
-		t.Error("Expected 'description' field to be excluded (input-only)")
+		t.Error("Expected 'description' field to be excluded (unmarshalonly-only)")
 	}
 }
 
@@ -96,13 +96,13 @@ func TestMarshalNestedStruct(t *testing.T) {
 		t.Fatalf("Marshal failed: %v", err)
 	}
 
-	var result map[string]interface{}
+	var result map[string]any
 	if err := json.Unmarshal(data, &result); err != nil {
 		t.Fatalf("Failed to unmarshal result: %v", err)
 	}
 
 	// Check nested struct
-	simple, ok := result["simple"].(map[string]interface{})
+	simple, ok := result["simple"].(map[string]any)
 	if !ok {
 		t.Fatal("Expected 'simple' to be a nested object")
 	}
@@ -136,12 +136,12 @@ func TestMarshalSlice(t *testing.T) {
 		t.Fatalf("Marshal failed: %v", err)
 	}
 
-	var result map[string]interface{}
+	var result map[string]any
 	if err := json.Unmarshal(data, &result); err != nil {
 		t.Fatalf("Failed to unmarshal result: %v", err)
 	}
 
-	items, ok := result["items"].([]interface{})
+	items, ok := result["items"].([]any)
 	if !ok {
 		t.Fatal("Expected 'items' to be an array")
 	}
@@ -151,7 +151,7 @@ func TestMarshalSlice(t *testing.T) {
 	}
 
 	// Check first item
-	first := items[0].(map[string]interface{})
+	first := items[0].(map[string]any)
 	if _, ok := first["id"]; !ok {
 		t.Error("Expected first item 'id' field")
 	}
@@ -173,17 +173,17 @@ func TestMarshalMap(t *testing.T) {
 		t.Fatalf("Marshal failed: %v", err)
 	}
 
-	var result map[string]interface{}
+	var result map[string]any
 	if err := json.Unmarshal(data, &result); err != nil {
 		t.Fatalf("Failed to unmarshal result: %v", err)
 	}
 
-	dataMap, ok := result["data"].(map[string]interface{})
+	dataMap, ok := result["data"].(map[string]any)
 	if !ok {
 		t.Fatal("Expected 'data' to be a map")
 	}
 
-	task1, ok := dataMap["task1"].(map[string]interface{})
+	task1, ok := dataMap["task1"].(map[string]any)
 	if !ok {
 		t.Fatal("Expected 'task1' to be an object")
 	}
@@ -206,12 +206,12 @@ func TestMarshalPointer(t *testing.T) {
 		t.Fatalf("Marshal failed: %v", err)
 	}
 
-	var result map[string]interface{}
+	var result map[string]any
 	if err := json.Unmarshal(data, &result); err != nil {
 		t.Fatalf("Failed to unmarshal result: %v", err)
 	}
 
-	itemMap, ok := result["item"].(map[string]interface{})
+	itemMap, ok := result["item"].(map[string]any)
 	if !ok {
 		t.Fatal("Expected 'item' to be an object")
 	}
@@ -253,7 +253,7 @@ func TestMarshalEmbeddedStruct(t *testing.T) {
 		t.Fatalf("Marshal failed: %v", err)
 	}
 
-	var result map[string]interface{}
+	var result map[string]any
 	if err := json.Unmarshal(data, &result); err != nil {
 		t.Fatalf("Failed to unmarshal result: %v", err)
 	}
@@ -266,7 +266,7 @@ func TestMarshalEmbeddedStruct(t *testing.T) {
 		t.Error("Expected embedded 'name' field to be present")
 	}
 	if _, ok := result["description"]; ok {
-		t.Error("Expected embedded 'description' to be excluded (input-only)")
+		t.Error("Expected embedded 'description' to be excluded (unmarshalonly-only)")
 	}
 }
 
@@ -281,7 +281,7 @@ func TestMarshalIgnored(t *testing.T) {
 		t.Fatalf("Marshal failed: %v", err)
 	}
 
-	var result map[string]interface{}
+	var result map[string]any
 	if err := json.Unmarshal(data, &result); err != nil {
 		t.Fatalf("Failed to unmarshal result: %v", err)
 	}
@@ -308,7 +308,7 @@ func TestMarshalPrimitives(t *testing.T) {
 		t.Fatalf("Marshal failed: %v", err)
 	}
 
-	var result map[string]interface{}
+	var result map[string]any
 	if err := json.Unmarshal(data, &result); err != nil {
 		t.Fatalf("Failed to unmarshal result: %v", err)
 	}
@@ -323,12 +323,12 @@ func TestMarshalPrimitives(t *testing.T) {
 		t.Error("Expected 'bool_field' to be true")
 	}
 
-	slice, ok := result["slice_field"].([]interface{})
+	slice, ok := result["slice_field"].([]any)
 	if !ok || len(slice) != 3 {
 		t.Error("Expected 'slice_field' to be an array with 3 elements")
 	}
 
-	mapField, ok := result["map_field"].(map[string]interface{})
+	mapField, ok := result["map_field"].(map[string]any)
 	if !ok {
 		t.Error("Expected 'map_field' to be a map")
 	}
@@ -355,13 +355,13 @@ func TestMarshalIndent(t *testing.T) {
 	}
 
 	// Verify content
-	var result map[string]interface{}
+	var result map[string]any
 	if err := json.Unmarshal(data, &result); err != nil {
 		t.Fatalf("Failed to unmarshal result: %v", err)
 	}
 
 	if _, ok := result["description"]; ok {
-		t.Error("Expected 'description' to be excluded even in indented output")
+		t.Error("Expected 'description' to be excluded even in indented marshalonly")
 	}
 }
 
@@ -382,7 +382,7 @@ func TestMarshalEmptyStruct(t *testing.T) {
 
 func TestMarshalErrorConflictingTags(t *testing.T) {
 	type BadStruct struct {
-		Field string `json:"field,output,omitempty"`
+		Field string `json:"field,marshalonly,omitempty"`
 	}
 
 	bad := BadStruct{Field: "test"}

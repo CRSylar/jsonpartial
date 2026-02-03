@@ -38,53 +38,53 @@ func TestParseTag(t *testing.T) {
 			want: FieldTag{Name: "name"},
 		},
 		{
-			name: "output only",
+			name: "marshalonly only",
 			field: reflect.StructField{
 				Name: "ID",
-				Tag:  reflect.StructTag(`json:"id,output"`),
+				Tag:  reflect.StructTag(`json:"id,marshalonly"`),
 			},
 			want: FieldTag{
-				Name:      "id",
-				HasOutput: true,
+				Name:            "id",
+				Hasmarsharlonly: true,
 			},
 		},
 		{
-			name: "input only",
+			name: "unmarshalonly only",
 			field: reflect.StructField{
 				Name: "Description",
-				Tag:  reflect.StructTag(`json:"description,input"`),
+				Tag:  reflect.StructTag(`json:"description,unmarshalonly"`),
 			},
 			want: FieldTag{
-				Name:     "description",
-				HasInput: true,
+				Name:             "description",
+				Hasunmarshalonly: true,
 			},
 		},
 		{
-			name: "both input and output - should cancel out",
+			name: "both unmarshalonly and marshalonly - should cancel out",
 			field: reflect.StructField{
 				Name: "Status",
-				Tag:  reflect.StructTag(`json:"status,input,output"`),
+				Tag:  reflect.StructTag(`json:"status,unmarshalonly,marshalonly"`),
 			},
 			want: FieldTag{
-				Name:      "status",
-				HasInput:  false, // reset because both present
-				HasOutput: false, // reset because both present
+				Name:             "status",
+				Hasunmarshalonly: false, // reset because both present
+				Hasmarsharlonly:  false, // reset because both present
 			},
 		},
 		{
-			name: "output with omitempty - should error",
+			name: "marshalonly with omitempty - should error",
 			field: reflect.StructField{
 				Name: "ID",
-				Tag:  reflect.StructTag(`json:"id,output,omitempty"`),
+				Tag:  reflect.StructTag(`json:"id,marshalonly,omitempty"`),
 			},
 			wantErr: true,
 			errType: ErrConflictingTags,
 		},
 		{
-			name: "input with omitzero - should error",
+			name: "unmarshalonly with omitzero - should error",
 			field: reflect.StructField{
 				Name: "ID",
-				Tag:  reflect.StructTag(`json:"id,input,omitzero"`),
+				Tag:  reflect.StructTag(`json:"id,unmarshalonly,omitzero"`),
 			},
 			wantErr: true,
 			errType: ErrConflictingTags,
@@ -93,11 +93,11 @@ func TestParseTag(t *testing.T) {
 			name: "multiple options",
 			field: reflect.StructField{
 				Name: "CreatedAt",
-				Tag:  reflect.StructTag(`json:"created_at,output"`),
+				Tag:  reflect.StructTag(`json:"created_at,marshalonly"`),
 			},
 			want: FieldTag{
-				Name:      "created_at",
-				HasOutput: true,
+				Name:            "created_at",
+				Hasmarsharlonly: true,
 			},
 		},
 	}
@@ -141,13 +141,13 @@ func TestShouldMarshal(t *testing.T) {
 			want: true,
 		},
 		{
-			name: "output only - should marshal",
-			ft:   FieldTag{Name: "id", HasOutput: true},
+			name: "marsharlonly only - should marshal",
+			ft:   FieldTag{Name: "id", Hasmarsharlonly: true},
 			want: true,
 		},
 		{
-			name: "input only - should NOT marshal",
-			ft:   FieldTag{Name: "description", HasInput: true},
+			name: "unmarshalonly only - should NOT marshal",
+			ft:   FieldTag{Name: "description", Hasunmarshalonly: true},
 			want: false,
 		},
 		{
@@ -156,8 +156,8 @@ func TestShouldMarshal(t *testing.T) {
 			want: false,
 		},
 		{
-			name: "both input and output (canceled) - should marshal normally",
-			ft:   FieldTag{Name: "status", HasInput: false, HasOutput: false},
+			name: "both unmarshalonly and marsharlonly (canceled) - should marshal normally",
+			ft:   FieldTag{Name: "status", Hasunmarshalonly: false, Hasmarsharlonly: false},
 			want: true,
 		},
 	}
@@ -183,13 +183,13 @@ func TestShouldUnmarshal(t *testing.T) {
 			want: true,
 		},
 		{
-			name: "input only - should unmarshal",
-			ft:   FieldTag{Name: "description", HasInput: true},
+			name: "unmarshalonly only - should unmarshal",
+			ft:   FieldTag{Name: "description", Hasunmarshalonly: true},
 			want: true,
 		},
 		{
-			name: "output only - should NOT unmarshal",
-			ft:   FieldTag{Name: "id", HasOutput: true},
+			name: "marsharlonly only - should NOT unmarshal",
+			ft:   FieldTag{Name: "id", Hasmarsharlonly: true},
 			want: false,
 		},
 		{
@@ -198,8 +198,8 @@ func TestShouldUnmarshal(t *testing.T) {
 			want: false,
 		},
 		{
-			name: "both input and output (canceled) - should unmarshal normally",
-			ft:   FieldTag{Name: "status", HasInput: false, HasOutput: false},
+			name: "both unmarshalonly and marsharlonly (canceled) - should unmarshal normally",
+			ft:   FieldTag{Name: "status", Hasunmarshalonly: false, Hasmarsharlonly: false},
 			want: true,
 		},
 	}
