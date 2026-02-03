@@ -196,6 +196,17 @@ All 58 tests passing.
 - Circular references not protected (deferred to v0.2.0)
 - Missing caching stategies to avoid recomputation in reflection (deferred to v0.2.0+)
 
+### Why is my IDE warning about "unknown json tag option"?
+
+`gopls` (the Go language server) maintains a hardcoded list of valid `json` tag options 
+(`omitempty`, `string`, etc.) and doesn't recognize `marshalonly`/`unmarshalonly`. 
+These warnings are false positives - your code is correct and will work as expected.
+
+**Quick fixes:**
+- **VS Code**: Add `"go.diagnostic.vulncheck": "Off"` to settings
+- **Neovim**: Disable `gopls` struct tag analysis in your LSP config
+- **GoLand**: Disable "Unknown JSON tag options" inspection in Settings → Editor → Inspections
+
 ## License
 
 MIT License - See LICENSE file for details
