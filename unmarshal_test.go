@@ -1,0 +1,406 @@
+package jsonpartial
+
+import (
+	"encoding/json"
+	"testing"
+)
+
+func TestUnmarshalBasicStruct(t *testing.T) {
+	// JSON with all fields including input-only
+	data := []byte(`{
+		"id": "123",
+		"name": "Test Task",
+		"description": "This is a test"
+	}`)
+
+	var simple Simple
+	err := Unmarshal(data, &simple)
+	if err != nil {
+		t.Fatalf("Unmarshal failed: %v", err)
+	}
+
+	// ID should NOT be set (output-only field)
+	if simple.ID != "" {
+		t.Errorf("Expected ID to be empty (output-only), got %q", simple.ID)
+	}
+
+	// Name should be set (normal field)
+	if simple.Name != "Test Task" {
+		t.Errorf("Expected Name to be 'Test Task', got %q", simple.Name)
+	}
+
+	// Description should be set (input-only field)
+	if simple.Description != "This is a test" {
+		t.Errorf("Expected Description to be 'This is a test', got %q", simple.Description)
+	}
+}
+
+func TestUnmarshalNestedStruct(t *testing.T) {
+	data := []byte(`{
+		"simple": {
+			"id": "456",
+			"name": "Nested Task",
+			"description": "Nested description"
+		},
+		"count": 42
+	}`)
+
+	var nested Nested
+	err := Unmarshal(data, &nested)
+	if err != nil {
+		t.Fatalf("Unmarshal failed: %v", err)
+	}
+
+	// Nested struct fields
+	if nested.Simple.ID != "" {
+		t.Errorf("Expected nested ID to be empty (output-only), got %q", nested.Simple.ID)
+	}
+	if nested.Simple.Name != "Nested Task" {
+		t.Errorf("Expected nested Name to be 'Nested Task', got %q", nested.Simple.Name)
+	}
+	if nested.Simple.Description != "Nested description" {
+		t.Errorf("Expected nested Description to be 'Nested description', got %q", nested.Simple.Description)
+	}
+
+	// Top-level field
+	if nested.Count != 0 {
+		t.Errorf("Expected Count to be 0 (output-only), got %d", nested.Count)
+	}
+}
+
+func TestUnmarshalSlice(t *testing.T) {
+	data := []byte(`{
+		"items": [
+			{"id": "1", "name": "First", "description": "Desc 1"},
+			{"id": "2", "name": "Second", "description": "Desc 2"}
+		]
+	}`)
+
+	var withSlice WithSlice
+	err := Unmarshal(data, &withSlice)
+	if err != nil {
+		t.Fatalf("Unmarshal failed: %v", err)
+	}
+
+	if len(withSlice.Items) != 2 {
+		t.Fatalf("Expected 2 items, got %d", len(withSlice.Items))
+	}
+
+	// First item
+	if withSlice.Items[0].ID != "" {
+		t.Errorf("Expected first item ID to be empty, got %q", withSlice.Items[0].ID)
+	}
+	if withSlice.Items[0].Name != "First" {
+		t.Errorf("Expected first item Name to be 'First', got %q", withSlice.Items[0].Name)
+	}
+	if withSlice.Items[0].Description != "Desc 1" {
+		t.Errorf("Expected first item Description to be 'Desc 1', got %q", withSlice.Items[0].Description)
+	}
+
+	// Second item
+	if withSlice.Items[1].ID != "" {
+		t.Errorf("Expected second item ID to be empty, got %q", withSlice.Items[1].ID)
+	}
+}
+
+func TestUnmarshalMap(t *testing.T) {
+	data := []byte(`{
+		"data": {
+			"task1": {"id": "1", "name": "Task 1", "description": "Desc 1"},
+			"task2": {"id": "2", "name": "Task 2", "description": "Desc 2"}
+		}
+	}`)
+
+	var withMap WithMap
+	err := Unmarshal(data, &withMap)
+	if err != nil {
+		t.Fatalf("Unmarshal failed: %v", err)
+	}
+
+	if len(withMap.Data) != 2 {
+		t.Fatalf("Expected 2 entries in map, got %d", len(withMap.Data))
+	}
+
+	task1, ok := withMap.Data["task1"]
+	if !ok {
+		t.Fatal("Expected task1 in map")
+	}
+	if task1.ID != "" {
+		t.Errorf("Expected task1 ID to be empty, got %q", task1.ID)
+	}
+	if task1.Name != "Task 1" {
+		t.Errorf("Expected task1 Name to be 'Task 1', got %q", task1.Name)
+	}
+	if task1.Description != "Desc 1" {
+		t.Errorf("Expected task1 Description to be 'Desc 1', got %q", task1.Description)
+	}
+}
+
+func TestUnmarshalPointer(t *testing.T) {
+	data := []byte(`{
+		"item": {"id": "123", "name": "Test", "description": "Desc"}
+	}`)
+
+	var withPointer WithPointer
+	err := Unmarshal(data, &withPointer)
+	if err != nil {
+		t.Fatalf("Unmarshal failed: %v", err)
+	}
+
+	if withPointer.Item == nil {
+		t.Fatal("Expected Item to be non-nil")
+	}
+
+	if withPointer.Item.ID != "" {
+		t.Errorf("Expected Item ID to be empty (output-only), got %q", withPointer.Item.ID)
+	}
+	if withPointer.Item.Name != "Test" {
+		t.Errorf("Expected Item Name to be 'Test', got %q", withPointer.Item.Name)
+	}
+	if withPointer.Item.Description != "Desc" {
+		t.Errorf("Expected Item Description to be 'Desc', got %q", withPointer.Item.Description)
+	}
+
+	// Test with null pointer
+	dataNull := []byte(`{"item": null}`)
+	var withNull WithPointer
+	err = Unmarshal(dataNull, &withNull)
+	if err != nil {
+		t.Fatalf("Unmarshal with null failed: %v", err)
+	}
+	if withNull.Item != nil {
+		t.Error("Expected Item to be nil after unmarshaling null")
+	}
+}
+
+func TestUnmarshalEmbeddedStruct(t *testing.T) {
+	data := []byte(`{
+		"id": "embedded-id",
+		"name": "Embedded Name",
+		"description": "Embedded Desc"
+	}`)
+
+	var embedded Embedded
+	err := Unmarshal(data, &embedded)
+	if err != nil {
+		t.Fatalf("Unmarshal failed: %v", err)
+	}
+
+	// Embedded ID should NOT be set (inherited output tag from Base)
+	if embedded.ID != "" {
+		t.Errorf("Expected embedded ID to be empty (output-only), got %q", embedded.ID)
+	}
+
+	// Name should be set (no directional tag)
+	if embedded.Name != "Embedded Name" {
+		t.Errorf("Expected embedded Name to be 'Embedded Name', got %q", embedded.Name)
+	}
+
+	// Description should be set (input-only)
+	if embedded.Description != "Embedded Desc" {
+		t.Errorf("Expected embedded Description to be 'Embedded Desc', got %q", embedded.Description)
+	}
+}
+
+func TestUnmarshalIgnored(t *testing.T) {
+	data := []byte(`{
+		"public": "visible",
+		"private": "should-be-ignored"
+	}`)
+
+	var ignored Ignored
+	err := Unmarshal(data, &ignored)
+	if err != nil {
+		t.Fatalf("Unmarshal failed: %v", err)
+	}
+
+	if ignored.Public != "visible" {
+		t.Errorf("Expected Public to be 'visible', got %q", ignored.Public)
+	}
+	if ignored.Private != "" {
+		t.Errorf("Expected Private to be empty (json:\"-\"), got %q", ignored.Private)
+	}
+}
+
+func TestUnmarshalPrimitives(t *testing.T) {
+	data := []byte(`{
+		"string_field": "test",
+		"int_field": 42,
+		"bool_field": true,
+		"slice_field": ["a", "b", "c"],
+		"map_field": {"x": 1, "y": 2}
+	}`)
+
+	var prim Primitive
+	err := Unmarshal(data, &prim)
+	if err != nil {
+		t.Fatalf("Unmarshal failed: %v", err)
+	}
+
+	if prim.StringField != "test" {
+		t.Errorf("Expected StringField to be 'test', got %q", prim.StringField)
+	}
+	if prim.IntField != 42 {
+		t.Errorf("Expected IntField to be 42, got %d", prim.IntField)
+	}
+	if prim.BoolField != true {
+		t.Errorf("Expected BoolField to be true, got %v", prim.BoolField)
+	}
+	if len(prim.SliceField) != 3 {
+		t.Errorf("Expected SliceField to have 3 elements, got %d", len(prim.SliceField))
+	}
+	if prim.MapField["x"] != 1 {
+		t.Errorf("Expected MapField['x'] to be 1, got %d", prim.MapField["x"])
+	}
+}
+
+func TestUnmarshalInvalidInput(t *testing.T) {
+	// Test with non-pointer
+	var simple Simple
+	err := Unmarshal([]byte(`{}`), simple)
+	if err == nil {
+		t.Error("Expected error for non-pointer input, got none")
+	}
+
+	// Test with nil pointer
+	var nilPtr *Simple
+	err = Unmarshal([]byte(`{}`), nilPtr)
+	if err == nil {
+		t.Error("Expected error for nil pointer input, got none")
+	}
+}
+
+func TestUnmarshalConflictingTags(t *testing.T) {
+	data := []byte(`{"field": "test"}`)
+
+	var bad BadStruct
+	err := Unmarshal(data, &bad)
+	if err == nil {
+		t.Error("Expected error for conflicting tags, got none")
+	}
+	if err != ErrConflictingTags {
+		t.Errorf("Expected ErrConflictingTags, got %v", err)
+	}
+}
+
+// BadStruct for testing error cases
+type BadStruct struct {
+	Field string `json:"field,output,omitempty"`
+}
+
+// Special struct for testing both marshal and unmarshal together
+type RoundTripStruct struct {
+	ID          string `json:"id,output"`
+	Name        string `json:"name"`
+	Description string `json:"description,input"`
+	Secret      string `json:"secret,output"` // output-only field
+}
+
+func TestMarshalUnmarshalRoundTrip(t *testing.T) {
+	original := RoundTripStruct{
+		ID:          "123",
+		Name:        "Test",
+		Description: "Desc",
+		Secret:      "hidden",
+	}
+
+	// Marshal
+	data, err := Marshal(original)
+	if err != nil {
+		t.Fatalf("Marshal failed: %v", err)
+	}
+
+	// Verify marshaled content
+	var marshaled map[string]interface{}
+	if err := json.Unmarshal(data, &marshaled); err != nil {
+		t.Fatalf("Failed to parse marshaled data: %v", err)
+	}
+
+	// Should have id, name, secret (all output or normal)
+	if _, ok := marshaled["id"]; !ok {
+		t.Error("Expected 'id' in marshaled output")
+	}
+	if _, ok := marshaled["name"]; !ok {
+		t.Error("Expected 'name' in marshaled output")
+	}
+	if _, ok := marshaled["secret"]; !ok {
+		t.Error("Expected 'secret' in marshaled output")
+	}
+	// Should NOT have description (input-only)
+	if _, ok := marshaled["description"]; ok {
+		t.Error("Expected 'description' NOT in marshaled output")
+	}
+
+	// Verify secret value
+	if marshaled["secret"] != "hidden" {
+		t.Errorf("Expected 'secret' to be 'hidden', got %v", marshaled["secret"])
+	}
+
+	// Now unmarshal back
+	var roundTrip RoundTripStruct
+	err = Unmarshal(data, &roundTrip)
+	if err != nil {
+		t.Fatalf("Unmarshal failed: %v", err)
+	}
+
+	// ID should NOT be set (was in output but not allowed in input)
+	if roundTrip.ID != "" {
+		t.Errorf("Expected ID to be empty after unmarshal, got %q", roundTrip.ID)
+	}
+	// Name should be set
+	if roundTrip.Name != "Test" {
+		t.Errorf("Expected Name to be 'Test', got %q", roundTrip.Name)
+	}
+	// Description should be empty (wasn't in the JSON)
+	if roundTrip.Description != "" {
+		t.Errorf("Expected Description to be empty, got %q", roundTrip.Description)
+	}
+	// Secret should be empty (output-only with dash tag)
+	if roundTrip.Secret != "" {
+		t.Errorf("Expected Secret to be empty (output-only), got %q", roundTrip.Secret)
+	}
+}
+
+func TestUnmarshalEmptyJSON(t *testing.T) {
+	data := []byte(`{}`)
+
+	var simple Simple
+	err := Unmarshal(data, &simple)
+	if err != nil {
+		t.Fatalf("Unmarshal of empty JSON failed: %v", err)
+	}
+
+	// All fields should remain at zero values
+	if simple.ID != "" || simple.Name != "" || simple.Description != "" {
+		t.Error("Expected all fields to be empty after unmarshaling empty JSON")
+	}
+}
+
+func TestUnmarshalPartialFields(t *testing.T) {
+	// JSON with only some fields
+	data := []byte(`{
+		"name": "Only Name"
+	}`)
+
+	var simple Simple
+	simple.ID = "existing-id"
+	simple.Description = "existing-desc"
+
+	err := Unmarshal(data, &simple)
+	if err != nil {
+		t.Fatalf("Unmarshal failed: %v", err)
+	}
+
+	// ID should remain unchanged (output-only, not in JSON)
+	if simple.ID != "existing-id" {
+		t.Errorf("Expected ID to remain 'existing-id', got %q", simple.ID)
+	}
+	// Name should be updated
+	if simple.Name != "Only Name" {
+		t.Errorf("Expected Name to be 'Only Name', got %q", simple.Name)
+	}
+	// Description should remain unchanged
+	if simple.Description != "existing-desc" {
+		t.Errorf("Expected Description to remain 'existing-desc', got %q", simple.Description)
+	}
+}
