@@ -45,7 +45,7 @@ func TestParseTag(t *testing.T) {
 			},
 			want: FieldTag{
 				Name:            "id",
-				Hasmarsharlonly: true,
+				HasMarshalOnly: true,
 			},
 		},
 		{
@@ -56,7 +56,7 @@ func TestParseTag(t *testing.T) {
 			},
 			want: FieldTag{
 				Name:             "description",
-				Hasunmarshalonly: true,
+				HasUnmarshalOnly: true,
 			},
 		},
 		{
@@ -67,8 +67,8 @@ func TestParseTag(t *testing.T) {
 			},
 			want: FieldTag{
 				Name:             "status",
-				Hasunmarshalonly: false, // reset because both present
-				Hasmarsharlonly:  false, // reset because both present
+				HasUnmarshalOnly: false, // reset because both present
+				HasMarshalOnly:  false, // reset because both present
 			},
 		},
 		{
@@ -97,7 +97,7 @@ func TestParseTag(t *testing.T) {
 			},
 			want: FieldTag{
 				Name:            "created_at",
-				Hasmarsharlonly: true,
+				HasMarshalOnly: true,
 			},
 		},
 	}
@@ -142,12 +142,12 @@ func TestShouldMarshal(t *testing.T) {
 		},
 		{
 			name: "marsharlonly only - should marshal",
-			ft:   FieldTag{Name: "id", Hasmarsharlonly: true},
+			ft:   FieldTag{Name: "id", HasMarshalOnly: true},
 			want: true,
 		},
 		{
 			name: "unmarshalonly only - should NOT marshal",
-			ft:   FieldTag{Name: "description", Hasunmarshalonly: true},
+			ft:   FieldTag{Name: "description", HasUnmarshalOnly: true},
 			want: false,
 		},
 		{
@@ -157,7 +157,7 @@ func TestShouldMarshal(t *testing.T) {
 		},
 		{
 			name: "both unmarshalonly and marsharlonly (canceled) - should marshal normally",
-			ft:   FieldTag{Name: "status", Hasunmarshalonly: false, Hasmarsharlonly: false},
+			ft:   FieldTag{Name: "status", HasUnmarshalOnly: false, HasMarshalOnly: false},
 			want: true,
 		},
 	}
@@ -184,12 +184,12 @@ func TestShouldUnmarshal(t *testing.T) {
 		},
 		{
 			name: "unmarshalonly only - should unmarshal",
-			ft:   FieldTag{Name: "description", Hasunmarshalonly: true},
+			ft:   FieldTag{Name: "description", HasUnmarshalOnly: true},
 			want: true,
 		},
 		{
 			name: "marsharlonly only - should NOT unmarshal",
-			ft:   FieldTag{Name: "id", Hasmarsharlonly: true},
+			ft:   FieldTag{Name: "id", HasMarshalOnly: true},
 			want: false,
 		},
 		{
@@ -199,7 +199,7 @@ func TestShouldUnmarshal(t *testing.T) {
 		},
 		{
 			name: "both unmarshalonly and marsharlonly (canceled) - should unmarshal normally",
-			ft:   FieldTag{Name: "status", Hasunmarshalonly: false, Hasmarsharlonly: false},
+			ft:   FieldTag{Name: "status", HasUnmarshalOnly: false, HasMarshalOnly: false},
 			want: true,
 		},
 	}

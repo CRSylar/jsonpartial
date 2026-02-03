@@ -67,11 +67,11 @@ func filterStructFields(rawMap map[string]json.RawMessage, rt reflect.Type, inhe
 		}
 
 		// Inherit tags from parent embedded field
-		if inheritedTag.Hasmarsharlonly {
-			ft.Hasmarsharlonly = true
+		if inheritedTag.HasMarshalOnly {
+			ft.HasMarshalOnly = true
 		}
-		if inheritedTag.Hasunmarshalonly {
-			ft.Hasunmarshalonly = true
+		if inheritedTag.HasUnmarshalOnly {
+			ft.HasUnmarshalOnly = true
 		}
 
 		// Get the key name
@@ -292,7 +292,7 @@ func filterStructFields(rawMap map[string]json.RawMessage, rt reflect.Type, inhe
 		}
 
 		// Skip fields that shouldn't be unmarshaled (marshalonly-only or ignored)
-		if ft.MustBeIgnored || ft.Hasmarsharlonly {
+		if ft.MustBeIgnored || ft.HasMarshalOnly {
 			delete(rawMap, key)
 		}
 	}

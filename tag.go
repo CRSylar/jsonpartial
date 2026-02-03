@@ -8,8 +8,8 @@ import (
 // FieldTag represents the parsed json tag with our custom options
 type FieldTag struct {
 	Name          string
-	Hasunmarshalonly      bool
-	Hasmarsharlonly     bool
+	HasUnmarshalOnly      bool
+	HasMarshalOnly     bool
 	HasOmitempty  bool
 	HasOmitzero   bool
 	MustBeIgnored bool
@@ -47,9 +47,9 @@ func ParseTag(tag reflect.StructTag) (FieldTag, error) {
 
 		switch option {
 		case "unmarshalonly":
-			ft.Hasunmarshalonly = true
+			ft.HasUnmarshalOnly = true
 		case "marshalonly":
-			ft.Hasmarsharlonly = true
+			ft.HasMarshalOnly = true
 		case "omitempty":
 			ft.HasOmitempty = true
 		case "omitzero":
@@ -58,14 +58,14 @@ func ParseTag(tag reflect.StructTag) (FieldTag, error) {
 	}
 
 	// Check if both unmarshalonly and marsharlonly are present (they cancel each other)
-	if ft.Hasunmarshalonly && ft.Hasmarsharlonly {
+	if ft.HasUnmarshalOnly && ft.HasMarshalOnly {
 		// Reset the directional flags since they cancel out
-		ft.Hasunmarshalonly = false
-		ft.Hasmarsharlonly = false
+		ft.HasUnmarshalOnly = false
+		ft.HasMarshalOnly = false
 	}
 
 	// Validate: unmarshalonly/marsharlonly cannot be combined with omitempty/omitzero
-	if (ft.Hasunmarshalonly || ft.Hasmarsharlonly) && (ft.HasOmitempty || ft.HasOmitzero) {
+	if (ft.HasUnmarshalOnly || ft.HasMarshalOnly) && (ft.HasOmitempty || ft.HasOmitzero) {
 		return FieldTag{}, ErrConflictingTags
 	}
 
@@ -79,13 +79,13 @@ func (ft FieldTag) ShouldMarshal() bool {
 	}
 
 	// If no directional tags, normal behavior
-	if !ft.Hasunmarshalonly && !ft.Hasmarsharlonly {
+	if !ft.HasUnmarshalOnly && !ft.HasMarshalOnly {
 		return true
 	}
 
 	// Hasmarsharlonly only: include in marshal
 	// Hasunmarshalonly only: exclude from marshal
-	return ft.Hasmarsharlonly
+	return ft.HasMarshalOnly
 }
 
 // ShouldUnmarshal returns true if the field should be included in unmarshaling (unmarshalonly)
@@ -95,11 +95,11 @@ func (ft FieldTag) ShouldUnmarshal() bool {
 	}
 
 	// If no directional tags, normal behavior
-	if !ft.Hasunmarshalonly && !ft.Hasmarsharlonly {
+	if !ft.HasUnmarshalOnly && !ft.HasMarshalOnly {
 		return true
 	}
 
 	// Hasunmarshalonly only: include in unmarshal
 	// Hasmarsharlonly only: exclude from unmarshal
-	return ft.Hasunmarshalonly
+	return ft.HasUnmarshalOnly
 }
