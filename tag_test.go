@@ -44,7 +44,7 @@ func TestParseTag(t *testing.T) {
 				Tag:  reflect.StructTag(`json:"id,marshalonly"`),
 			},
 			want: FieldTag{
-				Name:            "id",
+				Name:           "id",
 				HasMarshalOnly: true,
 			},
 		},
@@ -68,7 +68,7 @@ func TestParseTag(t *testing.T) {
 			want: FieldTag{
 				Name:             "status",
 				HasUnmarshalOnly: false, // reset because both present
-				HasMarshalOnly:  false, // reset because both present
+				HasMarshalOnly:   false, // reset because both present
 			},
 		},
 		{
@@ -96,7 +96,7 @@ func TestParseTag(t *testing.T) {
 				Tag:  reflect.StructTag(`json:"created_at,marshalonly"`),
 			},
 			want: FieldTag{
-				Name:            "created_at",
+				Name:           "created_at",
 				HasMarshalOnly: true,
 			},
 		},

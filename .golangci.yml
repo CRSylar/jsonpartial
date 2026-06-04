@@ -1,0 +1,35 @@
+version: "2"
+
+linters:
+  default: standard
+  enable:
+    - errorlint
+    - gocritic
+    - gocyclo
+    - misspell
+    - nolintlint
+    - dogsled
+    - goprintffuncname
+    - intrange
+    - copyloopvar
+  settings:
+    staticcheck:
+      checks: ["-SA5008"]
+    errorlint:
+      comparison: false
+      errorf: true
+    gocyclo:
+      min-complexity: 15
+  exclusions:
+    rules:
+      - linters: [gocyclo]
+        path: _test\.go
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/CRSylar/jsonpartial

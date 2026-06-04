@@ -7,12 +7,12 @@ import (
 
 // FieldTag represents the parsed json tag with our custom options
 type FieldTag struct {
-	Name          string
-	HasUnmarshalOnly      bool
-	HasMarshalOnly     bool
-	HasOmitempty  bool
-	HasOmitzero   bool
-	MustBeIgnored bool
+	Name             string
+	HasUnmarshalOnly bool
+	HasMarshalOnly   bool
+	HasOmitempty     bool
+	HasOmitzero      bool
+	MustBeIgnored    bool
 }
 
 // ParseTag parses a struct field's json tag and extracts our custom options
@@ -42,20 +42,7 @@ func ParseTag(tag reflect.StructTag) (FieldTag, error) {
 	}
 
 	// Parse options
-	for i := 1; i < len(parts); i++ {
-		option := strings.TrimSpace(parts[i])
-
-		switch option {
-		case "unmarshalonly":
-			ft.HasUnmarshalOnly = true
-		case "marshalonly":
-			ft.HasMarshalOnly = true
-		case "omitempty":
-			ft.HasOmitempty = true
-		case "omitzero":
-			ft.HasOmitzero = true
-		}
-	}
+	parseOptions(&ft, parts[1:])
 
 	// Check if both unmarshalonly and marsharlonly are present (they cancel each other)
 	if ft.HasUnmarshalOnly && ft.HasMarshalOnly {
@@ -70,6 +57,21 @@ func ParseTag(tag reflect.StructTag) (FieldTag, error) {
 	}
 
 	return ft, nil
+}
+
+func parseOptions(ft *FieldTag, options []string) {
+	for _, opt := range options {
+		switch opt {
+		case "unmarshalonly":
+			ft.HasUnmarshalOnly = true
+		case "marshalonly":
+			ft.HasMarshalOnly = true
+		case "omitempty":
+			ft.HasOmitempty = true
+		case "omitzero":
+			ft.HasOmitzero = true
+		}
+	}
 }
 
 // ShouldMarshal returns true if the field should be included in marshaling (marsharlonly)

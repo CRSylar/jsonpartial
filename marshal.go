@@ -41,7 +41,7 @@ func marshalStruct(rv reflect.Value) (map[string]any, error) {
 	rt := rv.Type()
 	result := make(map[string]any)
 
-	for i := 0; i < rt.NumField(); i++ {
+	for i := range rt.NumField() {
 		field := rt.Field(i)
 
 		if !field.IsExported() {
@@ -83,7 +83,7 @@ func marshalStruct(rv reflect.Value) (map[string]any, error) {
 }
 
 func marshalEmbeddedStruct(rv reflect.Value, rt reflect.Type, parentTag FieldTag, result map[string]any) error {
-	for i := 0; i < rt.NumField(); i++ {
+	for i := range rt.NumField() {
 		field := rt.Field(i)
 
 		if !field.IsExported() {
