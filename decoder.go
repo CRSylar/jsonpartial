@@ -1,15 +1,19 @@
 package jsonpartial
 
 import (
+	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
+	"reflect"
 )
 
 // Decoder is a streaming JSON decoder that applies partial filtering
 type Decoder struct {
-	reader    io.Reader
-	decoder   *json.Decoder
-	useNumber bool
+	reader                io.Reader
+	decoder               *json.Decoder
+	useNumber             bool
+	disallowUnknownFields bool
 }
 
 // NewDecoder creates a new Decoder that reads from r
@@ -30,17 +34,40 @@ func (d *Decoder) UseNumber() {
 // Decode reads the next JSON-encoded value from its unmarshalonly and stores it in v
 // It applies partial filtering based on struct tags
 func (d *Decoder) Decode(v any) error {
-	// For structs and collections containing structs, we need to filter
-	// For primitives, we can use the standard decoder
-
-	// Read the raw JSON
 	var rawData json.RawMessage
 	if err := d.decoder.Decode(&rawData); err != nil {
 		return err
 	}
 
-	// Apply our unmarshal logic with filtering
+	if d.disallowUnknownFields {
+		return decodeWithUnknownCheck(rawData, v)
+	}
 	return Unmarshal(rawData, v)
+}
+
+func decodeWithUnknownCheck(data []byte, v any) error {
+	if u, ok := v.(json.Unmarshaler); ok {
+		return u.UnmarshalJSON(data)
+	}
+
+	rv := reflect.ValueOf(v)
+	if rv.Kind() != reflect.Pointer || rv.IsNil() {
+		return fmt.Errorf("jsonpartial: Decode requires a non-nil pointer, got %T", v)
+	}
+
+	elem := rv.Elem()
+	switch elem.Kind() {
+	case reflect.Struct:
+		return unmarshalStruct(data, elem, true)
+	case reflect.Slice:
+		return unmarshalSlice(data, elem, true)
+	case reflect.Map:
+		return unmarshalMap(data, elem, true)
+	default:
+		dec := json.NewDecoder(bytes.NewReader(data))
+		dec.DisallowUnknownFields()
+		return dec.Decode(v)
+	}
 }
 
 // InputOffset returns the input stream byte offset of the current decoder position
@@ -68,5 +95,6 @@ func (d *Decoder) Buffered() io.Reader {
 // is a struct and the unmarshalonly contains object keys which do not match any non-ignored
 // exported fields in the destination
 func (d *Decoder) DisallowUnknownFields() {
+	d.disallowUnknownFields = true
 	d.decoder.DisallowUnknownFields()
 }

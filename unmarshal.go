@@ -1,6 +1,7 @@
 package jsonpartial
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"reflect"
@@ -24,18 +25,18 @@ func Unmarshal(data []byte, v any) error {
 	// Handle different types
 	switch elem.Kind() {
 	case reflect.Struct:
-		return unmarshalStruct(data, elem)
+		return unmarshalStruct(data, elem, false)
 	case reflect.Slice:
-		return unmarshalSlice(data, elem)
+		return unmarshalSlice(data, elem, false)
 	case reflect.Map:
-		return unmarshalMap(data, elem)
+		return unmarshalMap(data, elem, false)
 	default:
 		// For primitives, use standard unmarshal
 		return json.Unmarshal(data, v)
 	}
 }
 
-func unmarshalStruct(data []byte, rv reflect.Value) error {
+func unmarshalStruct(data []byte, rv reflect.Value, disallowUnknown bool) error {
 	// First, unmarshal to a map to get all fields
 	var rawMap map[string]json.RawMessage
 	if err := json.Unmarshal(data, &rawMap); err != nil {
@@ -53,6 +54,11 @@ func unmarshalStruct(data []byte, rv reflect.Value) error {
 		return err
 	}
 
+	if disallowUnknown {
+		dec := json.NewDecoder(bytes.NewReader(filteredData))
+		dec.DisallowUnknownFields()
+		return dec.Decode(rv.Addr().Interface())
+	}
 	return json.Unmarshal(filteredData, rv.Addr().Interface())
 }
 
@@ -188,6 +194,11 @@ func filterPointerField(rawMap map[string]json.RawMessage, key string, fieldType
 }
 
 func filterFieldByKind(rawMap map[string]json.RawMessage, key string, fieldType reflect.Type, ft FieldTag) error {
+	if ft.MustBeIgnored || ft.HasMarshalOnly {
+		delete(rawMap, key)
+		return nil
+	}
+
 	switch fieldType.Kind() {
 	case reflect.Struct:
 		return filterNestedStructField(rawMap, key, fieldType)
@@ -197,9 +208,6 @@ func filterFieldByKind(rawMap map[string]json.RawMessage, key string, fieldType 
 		return filterMapField(rawMap, key, fieldType)
 	case reflect.Pointer:
 		return filterPointerField(rawMap, key, fieldType)
-	}
-	if ft.MustBeIgnored || ft.HasMarshalOnly {
-		delete(rawMap, key)
 	}
 	return nil
 }
@@ -236,7 +244,7 @@ func filterStructFields(rawMap map[string]json.RawMessage, rt reflect.Type, inhe
 	return nil
 }
 
-func unmarshalSlice(data []byte, rv reflect.Value) error {
+func unmarshalSlice(data []byte, rv reflect.Value, disallowUnknown bool) error {
 	// Unmarshal as []json.RawMessage first
 	var rawSlice []json.RawMessage
 	if err := json.Unmarshal(data, &rawSlice); err != nil {
@@ -255,7 +263,7 @@ func unmarshalSlice(data []byte, rv reflect.Value) error {
 
 		switch elemType.Kind() {
 		case reflect.Struct:
-			if err := unmarshalStruct(rawElem, elem); err != nil {
+			if err := unmarshalStruct(rawElem, elem, disallowUnknown); err != nil {
 				return err
 			}
 		case reflect.Pointer:
@@ -266,7 +274,7 @@ func unmarshalSlice(data []byte, rv reflect.Value) error {
 				break
 			}
 			newElem := reflect.New(elemType.Elem())
-			if err := unmarshalStruct(rawElem, newElem.Elem()); err != nil {
+			if err := unmarshalStruct(rawElem, newElem.Elem(), disallowUnknown); err != nil {
 				return err
 			}
 			elem.Set(newElem)
@@ -281,7 +289,7 @@ func unmarshalSlice(data []byte, rv reflect.Value) error {
 	return nil
 }
 
-func unmarshalMap(data []byte, rv reflect.Value) error {
+func unmarshalMap(data []byte, rv reflect.Value, disallowUnknown bool) error {
 	// Unmarshal as map[string]json.RawMessage
 	var rawMap map[string]json.RawMessage
 	if err := json.Unmarshal(data, &rawMap); err != nil {
@@ -309,7 +317,7 @@ func unmarshalMap(data []byte, rv reflect.Value) error {
 
 		switch valueType.Kind() {
 		case reflect.Struct:
-			if err := unmarshalStruct(rawValue, value); err != nil {
+			if err := unmarshalStruct(rawValue, value, disallowUnknown); err != nil {
 				return err
 			}
 		case reflect.Pointer:
@@ -320,7 +328,7 @@ func unmarshalMap(data []byte, rv reflect.Value) error {
 				break
 			}
 			newElem := reflect.New(valueType.Elem())
-			if err := unmarshalStruct(rawValue, newElem.Elem()); err != nil {
+			if err := unmarshalStruct(rawValue, newElem.Elem(), disallowUnknown); err != nil {
 				return err
 			}
 			value.Set(newElem)

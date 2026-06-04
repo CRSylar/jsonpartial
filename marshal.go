@@ -32,6 +32,9 @@ func getStructInfo(rt reflect.Type) (*structInfo, error) {
 	fields := make([]fieldInfo, 0, n)
 	for i := range n {
 		f := rt.Field(i)
+		if !f.IsExported() {
+			continue
+		}
 		ft, err := ParseTag(f.Tag)
 		if err != nil {
 			return nil, err
@@ -40,11 +43,16 @@ func getStructInfo(rt reflect.Type) (*structInfo, error) {
 		if key == "" {
 			key = f.Name
 		}
+		isStructPtr := f.Type.Kind() == reflect.Pointer && f.Type.Elem().Kind() == reflect.Struct
+		fieldType := f.Type
+		if isStructPtr {
+			fieldType = f.Type.Elem()
+		}
 		fields = append(fields, fieldInfo{
 			Index:     i,
 			JSONKey:   key,
-			Anonymous: f.Anonymous && f.Type.Kind() == reflect.Struct,
-			FieldType: f.Type,
+			Anonymous: f.Anonymous && (f.Type.Kind() == reflect.Struct || isStructPtr),
+			FieldType: fieldType,
 			Tag:       ft,
 		})
 	}
@@ -130,7 +138,14 @@ func marshalStruct(rv reflect.Value, ctx *marshalContext) (map[string]any, error
 		}
 
 		if fi.Anonymous {
-			if err := marshalEmbeddedStruct(rv.Field(fi.Index), fi.Tag, result, ctx); err != nil {
+			fieldVal := rv.Field(fi.Index)
+			if fieldVal.Kind() == reflect.Pointer {
+				if fieldVal.IsNil() {
+					continue
+				}
+				fieldVal = fieldVal.Elem()
+			}
+			if err := marshalEmbeddedStruct(fieldVal, fi.Tag, result, ctx); err != nil {
 				return nil, err
 			}
 			continue
@@ -165,7 +180,14 @@ func marshalEmbeddedStruct(rv reflect.Value, parentTag FieldTag, result map[stri
 		}
 
 		if fi.Anonymous {
-			if err := marshalEmbeddedStruct(rv.Field(fi.Index), ft, result, ctx); err != nil {
+			innerVal := rv.Field(fi.Index)
+			if innerVal.Kind() == reflect.Pointer {
+				if innerVal.IsNil() {
+					continue
+				}
+				innerVal = innerVal.Elem()
+			}
+			if err := marshalEmbeddedStruct(innerVal, ft, result, ctx); err != nil {
 				return err
 			}
 			continue

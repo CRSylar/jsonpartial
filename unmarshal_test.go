@@ -283,6 +283,86 @@ func TestUnmarshalConflictingTags(t *testing.T) {
 	}
 }
 
+type PtrEmbedTarget struct {
+	*PtrBase
+	Description string `json:"description,unmarshalonly"`
+}
+
+func TestUnmarshalPtrEmbeddedStruct(t *testing.T) {
+	data := []byte(`{
+		"id": "embedded-id",
+		"name": "Embedded Name",
+		"description": "Embedded Desc"
+	}`)
+
+	var v PtrEmbedTarget
+	err := Unmarshal(data, &v)
+	if err != nil {
+		t.Fatalf("Unmarshal failed: %v", err)
+	}
+
+	if v.PtrBase == nil {
+		t.Fatal("Expected PtrBase to be non-nil (embedded pointer created)")
+	}
+
+	// ID should NOT be set (marshalonly-only)
+	if v.ID != "" {
+		t.Errorf("Expected ID to be empty (marshalonly-only), got %q", v.ID)
+	}
+
+	// Name should be set (normal field)
+	if v.Name != "Embedded Name" {
+		t.Errorf("Expected Name to be 'Embedded Name', got %q", v.Name)
+	}
+
+	// Description should be set (unmarshalonly-only)
+	if v.Description != "Embedded Desc" {
+		t.Errorf("Expected Description to be 'Embedded Desc', got %q", v.Description)
+	}
+}
+
+type InnerStruct struct {
+	ID   string `json:"id,marshalonly"`
+	Name string `json:"name"`
+}
+
+type WithContainerMarshalonly struct {
+	Item InnerStruct `json:"item,marshalonly"`
+}
+
+func TestUnmarshalContainerWithMarshalonly(t *testing.T) {
+	data := []byte(`{"item": {"id": "123", "name": "test"}}`)
+
+	var v WithContainerMarshalonly
+	err := Unmarshal(data, &v)
+	if err != nil {
+		t.Fatalf("Unmarshal failed: %v", err)
+	}
+
+	// The entire 'item' field is marshalonly, so it should NOT be unmarshaled
+	if v.Item.Name != "" {
+		t.Error("Expected Item to be zero-valued (marshalonly tag on container field)")
+	}
+}
+
+func TestUnmarshalContainerWithIgnored(t *testing.T) {
+	type WithContainerIgnored struct {
+		Item InnerStruct `json:"-"`
+	}
+	// For json:"-", the JSONKey is the Go field name "Item"
+	data := []byte(`{"Item": {"name": "test"}}`)
+
+	var v WithContainerIgnored
+	err := Unmarshal(data, &v)
+	if err != nil {
+		t.Fatalf("Unmarshal failed: %v", err)
+	}
+
+	if v.Item.Name != "" {
+		t.Error("Expected Item to be zero-valued (json:\"-\" tag on container field)")
+	}
+}
+
 // BadStruct for testing error cases
 type BadStruct struct {
 	Field string `json:"field,marshalonly,omitempty"`

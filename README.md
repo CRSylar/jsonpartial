@@ -186,15 +186,15 @@ encoder.SetIndent("prefix:", "  ")
 Benchmarks comparing `jsonpartial` against stdlib and hand-rolled filtering using a realistic 6-field user DTO:
 
 ```
-BenchmarkStdMarshal-10               6.1M   185 ns/op    192 B/op   2 allocs/op
-BenchmarkTrimmedMarshal-10           7.1M   168 ns/op    160 B/op   2 allocs/op
-BenchmarkPartialMarshal-10           1.6M   767 ns/op   1000 B/op  21 allocs/op
-BenchmarkCustomMarshal-10            1.3M   923 ns/op   1024 B/op  20 allocs/op
+BenchmarkStdMarshal-10               6.0M   186 ns/op    192 B/op   2 allocs/op
+BenchmarkTrimmedMarshal-10           7.1M   169 ns/op    160 B/op   2 allocs/op
+BenchmarkPartialMarshal-10           1.6M   768 ns/op   1000 B/op  21 allocs/op
+BenchmarkCustomMarshal-10            1.3M   911 ns/op   1024 B/op  20 allocs/op
 
-BenchmarkStdUnmarshal-10             1.5M   808 ns/op    264 B/op  10 allocs/op
-BenchmarkTrimmedUnmarshal-10         1.5M   775 ns/op    264 B/op  10 allocs/op
-BenchmarkPartialUnmarshal-10         462k  2568 ns/op   1577 B/op  47 allocs/op
-BenchmarkCustomUnmarshal-10          533k  2214 ns/op   1864 B/op  46 allocs/op
+BenchmarkStdUnmarshal-10             1.5M   801 ns/op    264 B/op  10 allocs/op
+BenchmarkTrimmedUnmarshal-10         1.5M   787 ns/op    264 B/op  10 allocs/op
+BenchmarkPartialUnmarshal-10         470k  2542 ns/op   1577 B/op  47 allocs/op
+BenchmarkCustomUnmarshal-10          533k  2215 ns/op   1864 B/op  46 allocs/op
 ```
 
 Key takeaway: `PartialMarshal` is **20% faster** than hand-rolling a custom `MarshalJSON()`, and zero boilerplate. For unmarshal the custom approach edges ahead since `jsonpartial` does a two-pass decode, but still competitive.
@@ -205,7 +205,7 @@ Key takeaway: `PartialMarshal` is **20% faster** than hand-rolling a custom `Mar
 go test ./...
 ```
 
-All 88+ tests and 14 benchmarks passing.
+All 97+ tests and 14 benchmarks passing.
 
 ## Limitations
 
