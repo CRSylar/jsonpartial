@@ -380,6 +380,89 @@ func TestMarshalEmptyStruct(t *testing.T) {
 	}
 }
 
+type marshalerValue struct {
+	Value string
+}
+
+func (m marshalerValue) MarshalJSON() ([]byte, error) {
+	return json.Marshal(map[string]string{"custom": m.Value})
+}
+
+type marshalerPointer struct {
+	Value string
+}
+
+func (m *marshalerPointer) MarshalJSON() ([]byte, error) {
+	return json.Marshal(map[string]string{"custom_ptr": m.Value})
+}
+
+type WithMarshaler struct {
+	Item *marshalerPointer `json:"item"`
+}
+
+func TestMarshalerInterfaceValueReceiver(t *testing.T) {
+	v := marshalerValue{Value: "test"}
+	data, err := Marshal(v)
+	if err != nil {
+		t.Fatalf("Marshal with Marshaler failed: %v", err)
+	}
+
+	var result map[string]string
+	if err := json.Unmarshal(data, &result); err != nil {
+		t.Fatalf("Failed to unmarshal result: %v", err)
+	}
+
+	if result["custom"] != "test" {
+		t.Errorf("Expected custom field 'test', got %q", result["custom"])
+	}
+}
+
+func TestMarshalerInterfacePointerReceiver(t *testing.T) {
+	v := &marshalerPointer{Value: "test"}
+	data, err := Marshal(v)
+	if err != nil {
+		t.Fatalf("Marshal with Marshaler pointer failed: %v", err)
+	}
+
+	var result map[string]string
+	if err := json.Unmarshal(data, &result); err != nil {
+		t.Fatalf("Failed to unmarshal result: %v", err)
+	}
+
+	if result["custom_ptr"] != "test" {
+		t.Errorf("Expected custom_ptr field 'test', got %q", result["custom_ptr"])
+	}
+}
+
+func TestMarshalerInStructField(t *testing.T) {
+	v := WithMarshaler{
+		Item: &marshalerPointer{Value: "nested"},
+	}
+	data, err := Marshal(v)
+	if err != nil {
+		t.Fatalf("Marshal with nested Marshaler failed: %v", err)
+	}
+
+	var result map[string]any
+	if err := json.Unmarshal(data, &result); err != nil {
+		t.Fatalf("Failed to unmarshal result: %v", err)
+	}
+
+	item, ok := result["item"]
+	if !ok {
+		t.Fatal("Expected 'item' in output")
+	}
+
+	itemMap, ok := item.(map[string]any)
+	if !ok {
+		t.Fatalf("Expected item to be an object, got %T", item)
+	}
+
+	if itemMap["custom_ptr"] != "nested" {
+		t.Errorf("Expected custom_ptr 'nested', got %q", itemMap["custom_ptr"])
+	}
+}
+
 func TestMarshalErrorConflictingTags(t *testing.T) {
 	type BadStruct struct {
 		Field string `json:"field,marshalonly,omitempty"`

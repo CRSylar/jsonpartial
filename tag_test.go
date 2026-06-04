@@ -100,6 +100,14 @@ func TestParseTag(t *testing.T) {
 				HasMarshalOnly: true,
 			},
 		},
+		{
+			name: "string tag option is recognized",
+			field: reflect.StructField{
+				Name: "StringField",
+				Tag:  reflect.StructTag(`json:"field,string"`),
+			},
+			want: FieldTag{Name: "field"},
+		},
 	}
 
 	for _, tt := range tests {

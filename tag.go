@@ -66,6 +66,8 @@ func parseOptions(ft *FieldTag, options []string) {
 			ft.HasUnmarshalOnly = true
 		case "marshalonly":
 			ft.HasMarshalOnly = true
+		case "string":
+			// Recognized but no-op: we don't enforce string encoding
 		case "omitempty":
 			ft.HasOmitempty = true
 		case "omitzero":

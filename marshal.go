@@ -23,6 +23,25 @@ func MarshalIndent(v any, prefix, indent string) ([]byte, error) {
 }
 
 func marshalValue(rv reflect.Value) (any, error) {
+	if rv.CanInterface() {
+		if m, ok := rv.Interface().(json.Marshaler); ok {
+			data, err := m.MarshalJSON()
+			if err != nil {
+				return nil, err
+			}
+			return json.RawMessage(data), nil
+		}
+		if rv.CanAddr() {
+			if m, ok := rv.Addr().Interface().(json.Marshaler); ok {
+				data, err := m.MarshalJSON()
+				if err != nil {
+					return nil, err
+				}
+				return json.RawMessage(data), nil
+			}
+		}
+	}
+
 	switch rv.Kind() {
 	case reflect.Struct:
 		return marshalStruct(rv)
