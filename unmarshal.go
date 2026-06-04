@@ -52,9 +52,157 @@ func unmarshalStruct(data []byte, rv reflect.Value) error {
 	return json.Unmarshal(filteredData, rv.Addr().Interface())
 }
 
+func processNestedMap(rawValue json.RawMessage, targetType reflect.Type) (json.RawMessage, error) {
+	var nestedMap map[string]json.RawMessage
+	if err := json.Unmarshal(rawValue, &nestedMap); err != nil {
+		return nil, err
+	}
+	if err := filterStructFields(nestedMap, targetType, FieldTag{}); err != nil {
+		return nil, err
+	}
+	return json.Marshal(nestedMap)
+}
+
+func filterNestedStructField(rawMap map[string]json.RawMessage, key string, fieldType reflect.Type) error {
+	rawValue, ok := rawMap[key]
+	if !ok {
+		return nil
+	}
+	filtered, err := processNestedMap(rawValue, fieldType)
+	if err != nil {
+		return err
+	}
+	rawMap[key] = filtered
+	return nil
+}
+
+func filterSliceField(rawMap map[string]json.RawMessage, key string, fieldType reflect.Type) error {
+	rawValue, ok := rawMap[key]
+	if !ok {
+		return nil
+	}
+
+	elemType := fieldType.Elem()
+	var structType reflect.Type
+	switch elemType.Kind() {
+	case reflect.Struct:
+		structType = elemType
+	case reflect.Pointer:
+		if elemType.Elem().Kind() != reflect.Struct {
+			return nil
+		}
+		structType = elemType.Elem()
+	default:
+		return nil
+	}
+
+	var rawSlice []json.RawMessage
+	if err := json.Unmarshal(rawValue, &rawSlice); err != nil {
+		return err
+	}
+
+	for i, elem := range rawSlice {
+		if string(elem) == "null" {
+			continue
+		}
+		filtered, err := processNestedMap(elem, structType)
+		if err != nil {
+			return err
+		}
+		rawSlice[i] = filtered
+	}
+
+	filtered, err := json.Marshal(rawSlice)
+	if err != nil {
+		return err
+	}
+	rawMap[key] = filtered
+	return nil
+}
+
+func filterMapField(rawMap map[string]json.RawMessage, key string, fieldType reflect.Type) error {
+	rawValue, ok := rawMap[key]
+	if !ok {
+		return nil
+	}
+
+	valueType := fieldType.Elem()
+	var structType reflect.Type
+	switch valueType.Kind() {
+	case reflect.Struct:
+		structType = valueType
+	case reflect.Pointer:
+		if valueType.Elem().Kind() != reflect.Struct {
+			return nil
+		}
+		structType = valueType.Elem()
+	default:
+		return nil
+	}
+
+	var nestedMap map[string]json.RawMessage
+	if err := json.Unmarshal(rawValue, &nestedMap); err != nil {
+		return err
+	}
+
+	for mapKey, elem := range nestedMap {
+		if string(elem) == "null" {
+			continue
+		}
+		filtered, err := processNestedMap(elem, structType)
+		if err != nil {
+			return err
+		}
+		nestedMap[mapKey] = filtered
+	}
+
+	filtered, err := json.Marshal(nestedMap)
+	if err != nil {
+		return err
+	}
+	rawMap[key] = filtered
+	return nil
+}
+
+func filterPointerField(rawMap map[string]json.RawMessage, key string, fieldType reflect.Type) error {
+	rawValue, ok := rawMap[key]
+	if !ok {
+		return nil
+	}
+	if fieldType.Kind() != reflect.Pointer || fieldType.Elem().Kind() != reflect.Struct {
+		return nil
+	}
+	if string(rawValue) == "null" {
+		return nil
+	}
+	filtered, err := processNestedMap(rawValue, fieldType.Elem())
+	if err != nil {
+		return err
+	}
+	rawMap[key] = filtered
+	return nil
+}
+
+func filterFieldByKind(rawMap map[string]json.RawMessage, key string, field reflect.StructField, ft FieldTag) error {
+	switch field.Type.Kind() {
+	case reflect.Struct:
+		return filterNestedStructField(rawMap, key, field.Type)
+	case reflect.Slice, reflect.Array:
+		return filterSliceField(rawMap, key, field.Type)
+	case reflect.Map:
+		return filterMapField(rawMap, key, field.Type)
+	case reflect.Pointer:
+		return filterPointerField(rawMap, key, field.Type)
+	}
+	if ft.MustBeIgnored || ft.HasMarshalOnly {
+		delete(rawMap, key)
+	}
+	return nil
+}
+
 // filterStructFields removes marshalonly-only fields from rawMap based on struct type
 func filterStructFields(rawMap map[string]json.RawMessage, rt reflect.Type, inheritedTag FieldTag) error {
-	for i := 0; i < rt.NumField(); i++ {
+	for i := range rt.NumField() {
 		field := rt.Field(i)
 
 		if !field.IsExported() {
@@ -66,7 +214,6 @@ func filterStructFields(rawMap map[string]json.RawMessage, rt reflect.Type, inhe
 			return err
 		}
 
-		// Inherit tags from parent embedded field
 		if inheritedTag.HasMarshalOnly {
 			ft.HasMarshalOnly = true
 		}
@@ -74,226 +221,20 @@ func filterStructFields(rawMap map[string]json.RawMessage, rt reflect.Type, inhe
 			ft.HasUnmarshalOnly = true
 		}
 
-		// Get the key name
 		key := ft.Name
 		if key == "" {
 			key = field.Name
 		}
 
-		// Handle embedded structs (anonymous fields)
 		if field.Anonymous && field.Type.Kind() == reflect.Struct {
-			// For embedded structs, process their fields at the same level
 			if err := filterStructFields(rawMap, field.Type, ft); err != nil {
 				return err
 			}
 			continue
 		}
 
-		// Handle nested struct fields (non-embedded)
-		if field.Type.Kind() == reflect.Struct {
-			if rawValue, ok := rawMap[key]; ok {
-				// Recursively filter the nested struct's content
-				var nestedMap map[string]json.RawMessage
-				if err := json.Unmarshal(rawValue, &nestedMap); err != nil {
-					return err
-				}
-
-				if err := filterStructFields(nestedMap, field.Type, FieldTag{}); err != nil {
-					return err
-				}
-
-				// Update the rawMap with filtered nested data
-				filteredValue, err := json.Marshal(nestedMap)
-				if err != nil {
-					return err
-				}
-				rawMap[key] = filteredValue
-			}
-			continue
-		}
-
-		// Handle slice fields containing structs
-		if field.Type.Kind() == reflect.Slice || field.Type.Kind() == reflect.Array {
-			elemType := field.Type.Elem()
-			// Handle slice of structs
-			if elemType.Kind() == reflect.Struct {
-				if rawValue, ok := rawMap[key]; ok {
-					var nestedSlice []json.RawMessage
-					if err := json.Unmarshal(rawValue, &nestedSlice); err != nil {
-						return err
-					}
-
-					// Filter each element
-					for i, elem := range nestedSlice {
-						var nestedMap map[string]json.RawMessage
-						if err := json.Unmarshal(elem, &nestedMap); err != nil {
-							return err
-						}
-
-						if err := filterStructFields(nestedMap, elemType, FieldTag{}); err != nil {
-							return err
-						}
-
-						filteredValue, err := json.Marshal(nestedMap)
-						if err != nil {
-							return err
-						}
-						nestedSlice[i] = filteredValue
-					}
-
-					filteredValue, err := json.Marshal(nestedSlice)
-					if err != nil {
-						return err
-					}
-					rawMap[key] = filteredValue
-				}
-				continue
-			}
-			// Handle slice of pointers to structs
-			if elemType.Kind() == reflect.Pointer && elemType.Elem().Kind() == reflect.Struct {
-				if rawValue, ok := rawMap[key]; ok {
-					var nestedSlice []json.RawMessage
-					if err := json.Unmarshal(rawValue, &nestedSlice); err != nil {
-						return err
-					}
-
-					// Filter each element
-					for i, elem := range nestedSlice {
-						if string(elem) == "null" {
-							continue
-						}
-
-						var nestedMap map[string]json.RawMessage
-						if err := json.Unmarshal(elem, &nestedMap); err != nil {
-							return err
-						}
-
-						if err := filterStructFields(nestedMap, elemType.Elem(), FieldTag{}); err != nil {
-							return err
-						}
-
-						filteredValue, err := json.Marshal(nestedMap)
-						if err != nil {
-							return err
-						}
-						nestedSlice[i] = filteredValue
-					}
-
-					filteredValue, err := json.Marshal(nestedSlice)
-					if err != nil {
-						return err
-					}
-					rawMap[key] = filteredValue
-				}
-				continue
-			}
-		}
-
-		// Handle map fields containing structs
-		if field.Type.Kind() == reflect.Map {
-			elemType := field.Type.Elem()
-			// Handle map with struct values
-			if elemType.Kind() == reflect.Struct {
-				if rawValue, ok := rawMap[key]; ok {
-					var nestedMap map[string]json.RawMessage
-					if err := json.Unmarshal(rawValue, &nestedMap); err != nil {
-						return err
-					}
-
-					// Filter each value
-					for mapKey, elem := range nestedMap {
-						var elemMap map[string]json.RawMessage
-						if err := json.Unmarshal(elem, &elemMap); err != nil {
-							return err
-						}
-
-						if err := filterStructFields(elemMap, elemType, FieldTag{}); err != nil {
-							return err
-						}
-
-						filteredValue, err := json.Marshal(elemMap)
-						if err != nil {
-							return err
-						}
-						nestedMap[mapKey] = filteredValue
-					}
-
-					filteredValue, err := json.Marshal(nestedMap)
-					if err != nil {
-						return err
-					}
-					rawMap[key] = filteredValue
-				}
-				continue
-			}
-			// Handle map with pointer to struct values
-			if elemType.Kind() == reflect.Pointer && elemType.Elem().Kind() == reflect.Struct {
-				if rawValue, ok := rawMap[key]; ok {
-					var nestedMap map[string]json.RawMessage
-					if err := json.Unmarshal(rawValue, &nestedMap); err != nil {
-						return err
-					}
-
-					// Filter each value
-					for mapKey, elem := range nestedMap {
-						if string(elem) == "null" {
-							continue
-						}
-
-						var elemMap map[string]json.RawMessage
-						if err := json.Unmarshal(elem, &elemMap); err != nil {
-							return err
-						}
-
-						if err := filterStructFields(elemMap, elemType.Elem(), FieldTag{}); err != nil {
-							return err
-						}
-
-						filteredValue, err := json.Marshal(elemMap)
-						if err != nil {
-							return err
-						}
-						nestedMap[mapKey] = filteredValue
-					}
-
-					filteredValue, err := json.Marshal(nestedMap)
-					if err != nil {
-						return err
-					}
-					rawMap[key] = filteredValue
-				}
-				continue
-			}
-		}
-
-		// Handle pointer fields containing structs
-		if field.Type.Kind() == reflect.Pointer && field.Type.Elem().Kind() == reflect.Struct {
-			if rawValue, ok := rawMap[key]; ok {
-				if string(rawValue) == "null" {
-					continue
-				}
-
-				var nestedMap map[string]json.RawMessage
-				if err := json.Unmarshal(rawValue, &nestedMap); err != nil {
-					return err
-				}
-
-				if err := filterStructFields(nestedMap, field.Type.Elem(), FieldTag{}); err != nil {
-					return err
-				}
-
-				filteredValue, err := json.Marshal(nestedMap)
-				if err != nil {
-					return err
-				}
-				rawMap[key] = filteredValue
-			}
-			continue
-		}
-
-		// Skip fields that shouldn't be unmarshaled (marshalonly-only or ignored)
-		if ft.MustBeIgnored || ft.HasMarshalOnly {
-			delete(rawMap, key)
+		if err := filterFieldByKind(rawMap, key, field, ft); err != nil {
+			return err
 		}
 	}
 
@@ -317,19 +258,24 @@ func unmarshalSlice(data []byte, rv reflect.Value) error {
 	for i, rawElem := range rawSlice {
 		elem := result.Index(i)
 
-		if elemType.Kind() == reflect.Struct {
+		switch elemType.Kind() {
+		case reflect.Struct:
 			if err := unmarshalStruct(rawElem, elem); err != nil {
 				return err
 			}
-		} else if elemType.Kind() == reflect.Pointer && elemType.Elem().Kind() == reflect.Struct {
-			// Pointer to struct - create new instance
+		case reflect.Pointer:
+			if elemType.Elem().Kind() != reflect.Struct {
+				if err := json.Unmarshal(rawElem, elem.Addr().Interface()); err != nil {
+					return err
+				}
+				break
+			}
 			newElem := reflect.New(elemType.Elem())
 			if err := unmarshalStruct(rawElem, newElem.Elem()); err != nil {
 				return err
 			}
 			elem.Set(newElem)
-		} else {
-			// Other types - direct unmarshal
+		default:
 			if err := json.Unmarshal(rawElem, elem.Addr().Interface()); err != nil {
 				return err
 			}
@@ -366,17 +312,24 @@ func unmarshalMap(data []byte, rv reflect.Value) error {
 		// Parse value
 		value := reflect.New(valueType).Elem()
 
-		if valueType.Kind() == reflect.Struct {
+		switch valueType.Kind() {
+		case reflect.Struct:
 			if err := unmarshalStruct(rawValue, value); err != nil {
 				return err
 			}
-		} else if valueType.Kind() == reflect.Pointer && valueType.Elem().Kind() == reflect.Struct {
+		case reflect.Pointer:
+			if valueType.Elem().Kind() != reflect.Struct {
+				if err := json.Unmarshal(rawValue, value.Addr().Interface()); err != nil {
+					return err
+				}
+				break
+			}
 			newElem := reflect.New(valueType.Elem())
 			if err := unmarshalStruct(rawValue, newElem.Elem()); err != nil {
 				return err
 			}
 			value.Set(newElem)
-		} else {
+		default:
 			if err := json.Unmarshal(rawValue, value.Addr().Interface()); err != nil {
 				return err
 			}
