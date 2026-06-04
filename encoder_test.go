@@ -23,7 +23,7 @@ func TestEncoderBasicStruct(t *testing.T) {
 	}
 
 	// Parse the result
-	var result map[string]interface{}
+	var result map[string]any
 	if err := json.Unmarshal(buf.Bytes(), &result); err != nil {
 		t.Fatalf("Failed to unmarshal result: %v", err)
 	}
@@ -55,7 +55,7 @@ func TestEncoderArray(t *testing.T) {
 	}
 
 	// Parse the result
-	var result []map[string]interface{}
+	var result []map[string]any
 	if err := json.Unmarshal(buf.Bytes(), &result); err != nil {
 		t.Fatalf("Failed to unmarshal result: %v", err)
 	}
@@ -97,13 +97,13 @@ func TestEncoderNestedStruct(t *testing.T) {
 	}
 
 	// Parse the result
-	var result map[string]interface{}
+	var result map[string]any
 	if err := json.Unmarshal(buf.Bytes(), &result); err != nil {
 		t.Fatalf("Failed to unmarshal result: %v", err)
 	}
 
 	// Check nested struct
-	simple, ok := result["simple"].(map[string]interface{})
+	simple, ok := result["simple"].(map[string]any)
 	if !ok {
 		t.Fatal("Expected 'simple' to be an object")
 	}
@@ -145,7 +145,7 @@ func TestEncoderSetIndent(t *testing.T) {
 	}
 
 	// Verify content is correct
-	var result map[string]interface{}
+	var result map[string]any
 	if err := json.Unmarshal([]byte(output), &result); err != nil {
 		t.Fatalf("Failed to unmarshal result: %v", err)
 	}
@@ -195,17 +195,17 @@ func TestEncoderMap(t *testing.T) {
 	}
 
 	// Parse the result
-	var result map[string]interface{}
+	var result map[string]any
 	if err := json.Unmarshal(buf.Bytes(), &result); err != nil {
 		t.Fatalf("Failed to unmarshal result: %v", err)
 	}
 
-	data, ok := result["data"].(map[string]interface{})
+	data, ok := result["data"].(map[string]any)
 	if !ok {
 		t.Fatal("Expected 'data' to be a map")
 	}
 
-	task1, ok := data["task1"].(map[string]interface{})
+	task1, ok := data["task1"].(map[string]any)
 	if !ok {
 		t.Fatal("Expected 'task1' to be an object")
 	}
@@ -231,12 +231,12 @@ func TestEncoderPointer(t *testing.T) {
 	}
 
 	// Parse the result
-	var result map[string]interface{}
+	var result map[string]any
 	if err := json.Unmarshal(buf.Bytes(), &result); err != nil {
 		t.Fatalf("Failed to unmarshal result: %v", err)
 	}
 
-	itemMap, ok := result["item"].(map[string]interface{})
+	itemMap, ok := result["item"].(map[string]any)
 	if !ok {
 		t.Fatal("Expected 'item' to be an object")
 	}
@@ -261,7 +261,7 @@ func TestEncoderNilPointer(t *testing.T) {
 	}
 
 	// Parse the result
-	var result map[string]interface{}
+	var result map[string]any
 	if err := json.Unmarshal(buf.Bytes(), &result); err != nil {
 		t.Fatalf("Failed to unmarshal result: %v", err)
 	}
@@ -289,7 +289,7 @@ func TestEncoderEmbeddedStruct(t *testing.T) {
 	}
 
 	// Parse the result
-	var result map[string]interface{}
+	var result map[string]any
 	if err := json.Unmarshal(buf.Bytes(), &result); err != nil {
 		t.Fatalf("Failed to unmarshal result: %v", err)
 	}
@@ -322,7 +322,7 @@ func TestEncoderIgnored(t *testing.T) {
 	}
 
 	// Parse the result
-	var result map[string]interface{}
+	var result map[string]any
 	if err := json.Unmarshal(buf.Bytes(), &result); err != nil {
 		t.Fatalf("Failed to unmarshal result: %v", err)
 	}
@@ -353,7 +353,7 @@ func TestEncoderPrimitives(t *testing.T) {
 	}
 
 	// Parse the result
-	var result map[string]interface{}
+	var result map[string]any
 	if err := json.Unmarshal(buf.Bytes(), &result); err != nil {
 		t.Fatalf("Failed to unmarshal result: %v", err)
 	}
@@ -368,12 +368,12 @@ func TestEncoderPrimitives(t *testing.T) {
 		t.Errorf("Expected 'bool_field' to be true, got %v", result["bool_field"])
 	}
 
-	slice, ok := result["slice_field"].([]interface{})
+	slice, ok := result["slice_field"].([]any)
 	if !ok || len(slice) != 3 {
 		t.Error("Expected 'slice_field' to be an array with 3 elements")
 	}
 
-	mapField, ok := result["map_field"].(map[string]interface{})
+	mapField, ok := result["map_field"].(map[string]any)
 	if !ok {
 		t.Error("Expected 'map_field' to be a map")
 	}
@@ -394,7 +394,7 @@ func TestEncoderEmptyStruct(t *testing.T) {
 		t.Fatalf("Encoder.Encode failed: %v", err)
 	}
 
-	output := strings.TrimSpace(buf.String())
+	output := strings.TrimSpace(buf.String()) // Encode appends '\n', trim for comparison
 	if output != "{}" {
 		t.Errorf("Expected empty struct to encode to {}, got %s", output)
 	}
@@ -424,7 +424,7 @@ func TestEncoderMultipleCalls(t *testing.T) {
 
 	// Verify each line is valid JSON
 	for i, line := range lines {
-		var result map[string]interface{}
+		var result map[string]any
 		if err := json.Unmarshal([]byte(line), &result); err != nil {
 			t.Errorf("Line %d is not valid JSON: %v", i, err)
 		}
@@ -470,7 +470,7 @@ func TestEncoderSetEscapeHTML(t *testing.T) {
 				}
 			}
 
-			var result map[string]interface{}
+			var result map[string]any
 			if err := json.Unmarshal([]byte(output), &result); err != nil {
 				t.Fatalf("Failed to unmarshal result: %v", err)
 			}

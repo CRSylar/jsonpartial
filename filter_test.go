@@ -368,7 +368,7 @@ func TestFilterFieldByKind_NonContainerKeepsNormal(t *testing.T) {
 	}
 }
 
-func TestFilterFieldByKind_StructFieldSkipsDeletion(t *testing.T) {
+func TestFilterFieldByKind_StructFieldWithMarshalonlyDeletes(t *testing.T) {
 	rawMap := map[string]json.RawMessage{
 		"item": json.RawMessage(`{"id":"1","name":"test","description":"desc"}`),
 	}
@@ -381,17 +381,68 @@ func TestFilterFieldByKind_StructFieldSkipsDeletion(t *testing.T) {
 		t.Fatalf("filterFieldByKind() unexpected error: %v", err)
 	}
 
-	// Struct field: content filtered but key should remain (not deleted)
-	if _, ok := rawMap["item"]; !ok {
-		t.Error("Expected 'item' to remain (struct field content filtered, not deleted)")
+	// Struct field with marshalonly: key should be deleted entirely
+	if _, ok := rawMap["item"]; ok {
+		t.Error("Expected 'item' to be deleted (marshalonly on struct field)")
+	}
+}
+
+func TestFilterFieldByKind_ContainerWithMarshalonlyDeletesKey(t *testing.T) {
+	tests := []struct {
+		name     string
+		ft       reflect.Type
+		key      string
+		rawValue string
+	}{
+		{"struct", reflect.TypeOf(struct{ Name string }{}), "field", `{"name":"test"}`},
+		{"slice", reflect.TypeOf([]struct{ Name string }{}), "field", `[{"name":"test"}]`},
+		{"map", reflect.TypeOf(map[string]struct{ Name string }{}), "field", `{"k":{"name":"test"}}`},
+		{"pointer", reflect.TypeOf(&struct{ Name string }{}), "field", `{"name":"test"}`},
 	}
 
-	var result map[string]any
-	if err := json.Unmarshal(rawMap["item"], &result); err != nil {
-		t.Fatalf("Failed to unmarshal result: %v", err)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rawMap := map[string]json.RawMessage{
+				tt.key: json.RawMessage(tt.rawValue),
+			}
+
+			err := filterFieldByKind(rawMap, tt.key, tt.ft, FieldTag{HasMarshalOnly: true})
+			if err != nil {
+				t.Fatalf("filterFieldByKind() unexpected error: %v", err)
+			}
+			if _, ok := rawMap[tt.key]; ok {
+				t.Errorf("Expected '%s' key to be deleted (marshalonly tag)", tt.key)
+			}
+		})
 	}
-	if _, ok := result["id"]; ok {
-		t.Error("Expected 'id' to be removed from nested content")
+}
+
+func TestFilterFieldByKind_ContainerWithIgnoredDeletesKey(t *testing.T) {
+	tests := []struct {
+		name     string
+		ft       reflect.Type
+		rawValue string
+	}{
+		{"struct", reflect.TypeOf(struct{ Name string }{}), `{"name":"test"}`},
+		{"slice", reflect.TypeOf([]struct{ Name string }{}), `[{"name":"test"}]`},
+		{"map", reflect.TypeOf(map[string]struct{ Name string }{}), `{"k":{"name":"test"}}`},
+		{"pointer", reflect.TypeOf(&struct{ Name string }{}), `{"name":"test"}`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rawMap := map[string]json.RawMessage{
+				"field": json.RawMessage(tt.rawValue),
+			}
+
+			err := filterFieldByKind(rawMap, "field", tt.ft, FieldTag{MustBeIgnored: true})
+			if err != nil {
+				t.Fatalf("filterFieldByKind() unexpected error: %v", err)
+			}
+			if _, ok := rawMap["field"]; ok {
+				t.Errorf("Expected 'field' key to be deleted (json:\"-\" tag)")
+			}
+		})
 	}
 }
 

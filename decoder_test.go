@@ -182,19 +182,52 @@ func TestDecoderUseNumber(t *testing.T) {
 	}
 }
 
-func TestDecoderDisallowUnknownFields(t *testing.T) {
-	jsonData := `{"id": "123", "name": "Test", "unknown": "value"}`
-	decoder := NewDecoder(strings.NewReader(jsonData))
-	decoder.DisallowUnknownFields()
+type KnownFields struct {
+	Name  string `json:"name"`
+	Value int    `json:"value"`
+}
 
-	var simple Simple
-	err := decoder.Decode(&simple)
-	// This should fail because "unknown" is not a field in Simple struct
-	// but note: our filtering removes unknown fields, so it might pass
-	// Let's just verify it decodes correctly with known fields
-	if err != nil {
-		t.Logf("Got expected error for unknown field: %v", err)
-	}
+func TestDecoderDisallowUnknownFields(t *testing.T) {
+	t.Run("unknown_field_returns_error", func(t *testing.T) {
+		jsonData := `{"name": "Test", "value": 42, "unknown": "should-fail"}`
+		decoder := NewDecoder(strings.NewReader(jsonData))
+		decoder.DisallowUnknownFields()
+
+		var v KnownFields
+		err := decoder.Decode(&v)
+		if err == nil {
+			t.Error("Expected error for unknown field with DisallowUnknownFields, got nil")
+		}
+	})
+
+	t.Run("no_unknown_field_succeeds", func(t *testing.T) {
+		jsonData := `{"name": "Test", "value": 42}`
+		decoder := NewDecoder(strings.NewReader(jsonData))
+		decoder.DisallowUnknownFields()
+
+		var v KnownFields
+		err := decoder.Decode(&v)
+		if err != nil {
+			t.Fatalf("Decode failed: %v", err)
+		}
+		if v.Name != "Test" || v.Value != 42 {
+			t.Errorf("Expected {Test, 42}, got {%q, %d}", v.Name, v.Value)
+		}
+	})
+
+	t.Run("without_flag_unknown_field_allowed", func(t *testing.T) {
+		jsonData := `{"name": "Test", "value": 42, "unknown": "fine"}`
+		decoder := NewDecoder(strings.NewReader(jsonData))
+
+		var v KnownFields
+		err := decoder.Decode(&v)
+		if err != nil {
+			t.Fatalf("Decode failed: %v", err)
+		}
+		if v.Name != "Test" || v.Value != 42 {
+			t.Errorf("Expected {Test, 42}, got {%q, %d}", v.Name, v.Value)
+		}
+	})
 }
 
 func TestDecoderNestedStruct(t *testing.T) {

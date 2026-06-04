@@ -3,7 +3,6 @@ package jsonpartial
 import (
 	"encoding/json"
 	"errors"
-	"reflect"
 	"testing"
 )
 
@@ -480,6 +479,122 @@ func TestMarshalErrorConflictingTags(t *testing.T) {
 	}
 }
 
+// Types for testing pointer-to-struct embedded fields
+type PtrBase struct {
+	ID   string `json:"id,marshalonly"`
+	Name string `json:"name"`
+}
+
+type WithPtrEmbed struct {
+	*PtrBase
+	Description string `json:"description,unmarshalonly"`
+}
+
+type WithPtrEmbedNested struct {
+	WithPtrEmbed
+	Extra string `json:"extra"`
+}
+
+func TestMarshalPtrEmbeddedStruct(t *testing.T) {
+	v := WithPtrEmbed{
+		PtrBase: &PtrBase{
+			ID:   "embedded-id",
+			Name: "Embedded Name",
+		},
+		Description: "Embedded Desc",
+	}
+
+	data, err := Marshal(v)
+	if err != nil {
+		t.Fatalf("Marshal failed: %v", err)
+	}
+
+	var result map[string]any
+	if err := json.Unmarshal(data, &result); err != nil {
+		t.Fatalf("Failed to unmarshal result: %v", err)
+	}
+
+	// Embedded fields should be promoted, not nested under "PtrBase"
+	if _, ok := result["PtrBase"]; ok {
+		t.Error("Expected embedded fields to be promoted, not nested")
+	}
+
+	// ID should be present (marshalonly)
+	if _, ok := result["id"]; !ok {
+		t.Error("Expected promoted 'id' field to be present")
+	}
+
+	// Name should be present
+	if _, ok := result["name"]; !ok {
+		t.Error("Expected promoted 'name' field to be present")
+	}
+
+	// Description should be excluded (unmarshalonly)
+	if _, ok := result["description"]; ok {
+		t.Error("Expected 'description' to be excluded (unmarshalonly-only)")
+	}
+}
+
+func TestMarshalNilPtrEmbeddedStruct(t *testing.T) {
+	v := WithPtrEmbed{
+		PtrBase:     nil,
+		Description: "Desc",
+	}
+
+	data, err := Marshal(v)
+	if err != nil {
+		t.Fatalf("Marshal failed: %v", err)
+	}
+
+	var result map[string]any
+	if err := json.Unmarshal(data, &result); err != nil {
+		t.Fatalf("Failed to unmarshal result: %v", err)
+	}
+
+	if _, ok := result["id"]; ok {
+		t.Error("Expected no 'id' field from nil embedded pointer")
+	}
+	if _, ok := result["name"]; ok {
+		t.Error("Expected no 'name' field from nil embedded pointer")
+	}
+}
+
+func TestMarshalNestedPtrEmbeddedStruct(t *testing.T) {
+	v := WithPtrEmbedNested{
+		WithPtrEmbed: WithPtrEmbed{
+			PtrBase: &PtrBase{
+				ID:   "nested-id",
+				Name: "Nested Name",
+			},
+			Description: "Nested Desc",
+		},
+		Extra: "extra",
+	}
+
+	data, err := Marshal(v)
+	if err != nil {
+		t.Fatalf("Marshal failed: %v", err)
+	}
+
+	var result map[string]any
+	if err := json.Unmarshal(data, &result); err != nil {
+		t.Fatalf("Failed to unmarshal result: %v", err)
+	}
+
+	if _, ok := result["id"]; !ok {
+		t.Error("Expected promoted 'id' field from nested embedded struct")
+	}
+	if _, ok := result["name"]; !ok {
+		t.Error("Expected promoted 'name' field from nested embedded struct")
+	}
+	if _, ok := result["description"]; ok {
+		t.Error("Expected 'description' to be excluded from nested embed")
+	}
+	if _, ok := result["extra"]; !ok {
+		t.Error("Expected 'extra' field to be present")
+	}
+}
+
 type CycleNode struct {
 	Name string     `json:"name"`
 	Next *CycleNode `json:"next"`
@@ -501,6 +616,39 @@ func TestMarshalCycleDetection(t *testing.T) {
 	}
 }
 
+type WithUnexported struct {
+	Public  string `json:"public"`
+	private string
+}
+
+func TestMarshalStructWithUnexportedFields(t *testing.T) {
+	v := WithUnexported{
+		Public:  "visible",
+		private: "hidden",
+	}
+
+	// This should not panic
+	data, err := Marshal(v)
+	if err != nil {
+		t.Fatalf("Marshal failed: %v", err)
+	}
+
+	var result map[string]any
+	if err := json.Unmarshal(data, &result); err != nil {
+		t.Fatalf("Failed to unmarshal result: %v", err)
+	}
+
+	if _, ok := result["public"]; !ok {
+		t.Error("Expected 'public' field to be present")
+	}
+	if _, ok := result["private"]; ok {
+		t.Error("Expected unexported 'private' field to be excluded")
+	}
+	if len(result) != 1 {
+		t.Errorf("Expected exactly 1 field in output, got %d", len(result))
+	}
+}
+
 func TestMarshalNoCycleForDAG(t *testing.T) {
 	a := &CycleNode{Name: "a"}
 	b := &CycleNode{Name: "b"}
@@ -518,83 +666,5 @@ func TestMarshalNoCycleForDAG(t *testing.T) {
 	}
 	if result["name"] != "a" {
 		t.Errorf("expected name 'a', got %v", result["name"])
-	}
-}
-
-func BenchmarkMarshalFlatStruct(b *testing.B) {
-	s := Simple{
-		ID:   "hello",
-		Name: "hello",
-	}
-	b.ResetTimer()
-	for range b.N {
-		_, err := Marshal(s)
-		if err != nil {
-			b.Fatal(err)
-		}
-	}
-}
-
-func BenchmarkMarshalNested(b *testing.B) {
-	n := Nested{
-		Simple: Simple{ID: "inner", Name: "inner"},
-		Count:  10,
-	}
-	b.ResetTimer()
-	for range b.N {
-		_, err := Marshal(n)
-		if err != nil {
-			b.Fatal(err)
-		}
-	}
-}
-
-func BenchmarkMarshalWithPointer(b *testing.B) {
-	p := WithPointer{
-		Item: &Simple{ID: "ptr", Name: "ptr"},
-	}
-	b.ResetTimer()
-	for range b.N {
-		_, err := Marshal(p)
-		if err != nil {
-			b.Fatal(err)
-		}
-	}
-}
-
-func BenchmarkUnmarshalSimple(b *testing.B) {
-	data := []byte(`{"name":"hello","description":"desc"}`)
-	var s Simple
-	b.ResetTimer()
-	for range b.N {
-		if err := Unmarshal(data, &s); err != nil {
-			b.Fatal(err)
-		}
-	}
-}
-
-func BenchmarkTagCacheHit(b *testing.B) {
-	tag := reflect.StructTag(`json:"field,marshalonly"`)
-	// prime the cache
-	_, _ = ParseTag(tag)
-	b.ResetTimer()
-	for range b.N {
-		_, err := ParseTag(tag)
-		if err != nil {
-			b.Fatal(err)
-		}
-	}
-}
-
-func BenchmarkStructInfoCacheHit(b *testing.B) {
-	rt := reflect.TypeOf(Embedded{})
-	// prime the cache
-	_, _ = getStructInfo(rt)
-	b.ResetTimer()
-	for range b.N {
-		_, err := getStructInfo(rt)
-		if err != nil {
-			b.Fatal(err)
-		}
 	}
 }

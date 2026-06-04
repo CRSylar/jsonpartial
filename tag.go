@@ -87,7 +87,7 @@ func parseOptions(ft *FieldTag, options []string) {
 	}
 }
 
-// ShouldMarshal returns true if the field should be included in marshaling (marsharlonly)
+// ShouldMarshal returns true if the field should be included in marshaling (marshalonly)
 func (ft FieldTag) ShouldMarshal() bool {
 	if ft.MustBeIgnored {
 		return false
@@ -98,8 +98,8 @@ func (ft FieldTag) ShouldMarshal() bool {
 		return true
 	}
 
-	// Hasmarsharlonly only: include in marshal
-	// Hasunmarshalonly only: exclude from marshal
+	// HasMarshalOnly only: include in marshal
+	// HasUnmarshalOnly only: exclude from marshal
 	return ft.HasMarshalOnly
 }
 
@@ -114,7 +114,7 @@ func (ft FieldTag) ShouldUnmarshal() bool {
 		return true
 	}
 
-	// Hasunmarshalonly only: include in unmarshal
-	// Hasmarsharlonly only: exclude from unmarshal
+	// HasUnmarshalOnly only: include in unmarshal
+	// HasMarshalOnly only: exclude from unmarshal
 	return ft.HasUnmarshalOnly
 }
