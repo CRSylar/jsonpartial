@@ -25,7 +25,8 @@ func NewEncoder(w io.Writer) *Encoder {
 // Encode writes the JSON encoding of v to the stream
 // It applies partial filtering based on struct tags
 func (e *Encoder) Encode(v any) error {
-	result, err := marshalValue(reflect.ValueOf(v))
+	ctx := newMarshalContext()
+	result, err := marshalValue(reflect.ValueOf(v), ctx)
 	if err != nil {
 		return err
 	}

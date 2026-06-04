@@ -187,16 +187,16 @@ func filterPointerField(rawMap map[string]json.RawMessage, key string, fieldType
 	return nil
 }
 
-func filterFieldByKind(rawMap map[string]json.RawMessage, key string, field reflect.StructField, ft FieldTag) error {
-	switch field.Type.Kind() {
+func filterFieldByKind(rawMap map[string]json.RawMessage, key string, fieldType reflect.Type, ft FieldTag) error {
+	switch fieldType.Kind() {
 	case reflect.Struct:
-		return filterNestedStructField(rawMap, key, field.Type)
+		return filterNestedStructField(rawMap, key, fieldType)
 	case reflect.Slice, reflect.Array:
-		return filterSliceField(rawMap, key, field.Type)
+		return filterSliceField(rawMap, key, fieldType)
 	case reflect.Map:
-		return filterMapField(rawMap, key, field.Type)
+		return filterMapField(rawMap, key, fieldType)
 	case reflect.Pointer:
-		return filterPointerField(rawMap, key, field.Type)
+		return filterPointerField(rawMap, key, fieldType)
 	}
 	if ft.MustBeIgnored || ft.HasMarshalOnly {
 		delete(rawMap, key)
@@ -206,17 +206,13 @@ func filterFieldByKind(rawMap map[string]json.RawMessage, key string, field refl
 
 // filterStructFields removes marshalonly-only fields from rawMap based on struct type
 func filterStructFields(rawMap map[string]json.RawMessage, rt reflect.Type, inheritedTag FieldTag) error {
-	for i := range rt.NumField() {
-		field := rt.Field(i)
+	info, err := getStructInfo(rt)
+	if err != nil {
+		return err
+	}
 
-		if !field.IsExported() {
-			continue
-		}
-
-		ft, err := ParseTag(field.Tag)
-		if err != nil {
-			return err
-		}
+	for _, fi := range info.Fields {
+		ft := fi.Tag
 
 		if inheritedTag.HasMarshalOnly {
 			ft.HasMarshalOnly = true
@@ -225,19 +221,14 @@ func filterStructFields(rawMap map[string]json.RawMessage, rt reflect.Type, inhe
 			ft.HasUnmarshalOnly = true
 		}
 
-		key := ft.Name
-		if key == "" {
-			key = field.Name
-		}
-
-		if field.Anonymous && field.Type.Kind() == reflect.Struct {
-			if err := filterStructFields(rawMap, field.Type, ft); err != nil {
+		if fi.Anonymous {
+			if err := filterStructFields(rawMap, fi.FieldType, ft); err != nil {
 				return err
 			}
 			continue
 		}
 
-		if err := filterFieldByKind(rawMap, key, field, ft); err != nil {
+		if err := filterFieldByKind(rawMap, fi.JSONKey, fi.FieldType, ft); err != nil {
 			return err
 		}
 	}

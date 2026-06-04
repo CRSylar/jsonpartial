@@ -3,7 +3,10 @@ package jsonpartial
 import (
 	"reflect"
 	"strings"
+	"sync"
 )
+
+var tagCache sync.Map
 
 // FieldTag represents the parsed json tag with our custom options
 type FieldTag struct {
@@ -17,16 +20,23 @@ type FieldTag struct {
 
 // ParseTag parses a struct field's json tag and extracts our custom options
 func ParseTag(tag reflect.StructTag) (FieldTag, error) {
+	if cached, ok := tagCache.Load(tag); ok {
+		return cached.(FieldTag), nil
+	}
+
 	jsonTag := tag.Get("json")
 
 	// No json tag means normal behavior (both directions)
 	if jsonTag == "" {
+		tagCache.Store(tag, FieldTag{})
 		return FieldTag{}, nil
 	}
 
 	// Check for ignore tag
 	if jsonTag == "-" {
-		return FieldTag{MustBeIgnored: true}, nil
+		ft := FieldTag{MustBeIgnored: true}
+		tagCache.Store(tag, ft)
+		return ft, nil
 	}
 
 	ft := FieldTag{}
@@ -56,6 +66,7 @@ func ParseTag(tag reflect.StructTag) (FieldTag, error) {
 		return FieldTag{}, ErrConflictingTags
 	}
 
+	tagCache.Store(tag, ft)
 	return ft, nil
 }
 

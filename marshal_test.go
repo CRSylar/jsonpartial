@@ -2,6 +2,8 @@ package jsonpartial
 
 import (
 	"encoding/json"
+	"errors"
+	"reflect"
 	"testing"
 )
 
@@ -475,5 +477,124 @@ func TestMarshalErrorConflictingTags(t *testing.T) {
 	}
 	if err != ErrConflictingTags {
 		t.Errorf("Expected ErrConflictingTags, got %v", err)
+	}
+}
+
+type CycleNode struct {
+	Name string     `json:"name"`
+	Next *CycleNode `json:"next"`
+}
+
+func TestMarshalCycleDetection(t *testing.T) {
+	a := &CycleNode{Name: "a"}
+	b := &CycleNode{Name: "b"}
+	a.Next = b
+	b.Next = a // cycle
+
+	_, err := Marshal(a)
+	if err == nil {
+		t.Fatal("expected error for cyclic pointer, got nil")
+	}
+	var target *json.UnsupportedValueError
+	if !errors.As(err, &target) {
+		t.Errorf("expected json.UnsupportedValueError, got %T: %v", err, err)
+	}
+}
+
+func TestMarshalNoCycleForDAG(t *testing.T) {
+	a := &CycleNode{Name: "a"}
+	b := &CycleNode{Name: "b"}
+	c := &CycleNode{Name: "c"}
+	a.Next = b
+	b.Next = c
+
+	data, err := Marshal(a)
+	if err != nil {
+		t.Fatalf("Marshal error: %v", err)
+	}
+	var result map[string]any
+	if err := json.Unmarshal(data, &result); err != nil {
+		t.Fatalf("Unmarshal error: %v", err)
+	}
+	if result["name"] != "a" {
+		t.Errorf("expected name 'a', got %v", result["name"])
+	}
+}
+
+func BenchmarkMarshalFlatStruct(b *testing.B) {
+	s := Simple{
+		ID:   "hello",
+		Name: "hello",
+	}
+	b.ResetTimer()
+	for range b.N {
+		_, err := Marshal(s)
+		if err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkMarshalNested(b *testing.B) {
+	n := Nested{
+		Simple: Simple{ID: "inner", Name: "inner"},
+		Count:  10,
+	}
+	b.ResetTimer()
+	for range b.N {
+		_, err := Marshal(n)
+		if err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkMarshalWithPointer(b *testing.B) {
+	p := WithPointer{
+		Item: &Simple{ID: "ptr", Name: "ptr"},
+	}
+	b.ResetTimer()
+	for range b.N {
+		_, err := Marshal(p)
+		if err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkUnmarshalSimple(b *testing.B) {
+	data := []byte(`{"name":"hello","description":"desc"}`)
+	var s Simple
+	b.ResetTimer()
+	for range b.N {
+		if err := Unmarshal(data, &s); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkTagCacheHit(b *testing.B) {
+	tag := reflect.StructTag(`json:"field,marshalonly"`)
+	// prime the cache
+	_, _ = ParseTag(tag)
+	b.ResetTimer()
+	for range b.N {
+		_, err := ParseTag(tag)
+		if err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkStructInfoCacheHit(b *testing.B) {
+	rt := reflect.TypeOf(Embedded{})
+	// prime the cache
+	_, _ = getStructInfo(rt)
+	b.ResetTimer()
+	for range b.N {
+		_, err := getStructInfo(rt)
+		if err != nil {
+			b.Fatal(err)
+		}
 	}
 }
