@@ -43,6 +43,11 @@ func (d *Decoder) Decode(v any) error {
 	return Unmarshal(rawData, v)
 }
 
+// InputOffset returns the input stream byte offset of the current decoder position
+func (d *Decoder) InputOffset() int64 {
+	return d.decoder.InputOffset()
+}
+
 // Token returns the next JSON token in the unmarshalonly stream
 // This provides low-level access for advanced use cases
 func (d *Decoder) Token() (json.Token, error) {

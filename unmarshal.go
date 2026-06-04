@@ -7,6 +7,10 @@ import (
 )
 
 func Unmarshal(data []byte, v any) error {
+	if u, ok := v.(json.Unmarshaler); ok {
+		return u.UnmarshalJSON(data)
+	}
+
 	rv := reflect.ValueOf(v)
 
 	// Must be a pointer

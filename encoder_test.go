@@ -435,30 +435,49 @@ func TestEncoderMultipleCalls(t *testing.T) {
 }
 
 func TestEncoderSetEscapeHTML(t *testing.T) {
-	var buf bytes.Buffer
-	encoder := NewEncoder(&buf)
-	encoder.SetEscapeHTML(true)
-
 	type HTMLStruct struct {
 		Content string `json:"content"`
 	}
-
 	html := HTMLStruct{Content: "<script>alert('test')</script>"}
-	err := encoder.Encode(html)
-	if err != nil {
-		t.Fatalf("Encoder.Encode failed: %v", err)
+
+	tests := []struct {
+		name       string
+		escapeHTML bool
+		wantRaw    bool
+	}{
+		{"escape enabled", true, false},
+		{"escape disabled", false, true},
 	}
 
-	output := buf.String()
-	// With HTML escaping, < should become \u003c
-	if strings.Contains(output, "<script>") {
-		t.Log("HTML escaping is enabled (expected)")
-	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			encoder := NewEncoder(&buf)
+			encoder.SetEscapeHTML(tt.escapeHTML)
 
-	// Verify it's valid JSON
-	var result map[string]interface{}
-	if err := json.Unmarshal([]byte(output), &result); err != nil {
-		t.Fatalf("Failed to unmarshal result: %v", err)
+			err := encoder.Encode(html)
+			if err != nil {
+				t.Fatalf("Encoder.Encode failed: %v", err)
+			}
+
+			output := buf.String()
+			hasRaw := strings.Contains(output, "<script>")
+			if hasRaw != tt.wantRaw {
+				if tt.wantRaw {
+					t.Error("Expected raw HTML characters, got escaped")
+				} else {
+					t.Error("Expected escaped HTML characters, got raw")
+				}
+			}
+
+			var result map[string]interface{}
+			if err := json.Unmarshal([]byte(output), &result); err != nil {
+				t.Fatalf("Failed to unmarshal result: %v", err)
+			}
+			if result["content"] != html.Content {
+				t.Errorf("Expected content %q, got %q", html.Content, result["content"])
+			}
+		})
 	}
 }
 

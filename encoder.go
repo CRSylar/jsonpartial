@@ -1,7 +1,9 @@
 package jsonpartial
 
 import (
+	"encoding/json"
 	"io"
+	"reflect"
 )
 
 // Encoder is a streaming JSON encoder that applies partial filtering
@@ -23,30 +25,17 @@ func NewEncoder(w io.Writer) *Encoder {
 // Encode writes the JSON encoding of v to the stream
 // It applies partial filtering based on struct tags
 func (e *Encoder) Encode(v any) error {
-	// Apply our marshal logic with filtering
-	var data []byte
-	var err error
-
-	// Use compact Marshal if no indentation is set
-	if e.indent == "" {
-		data, err = Marshal(v)
-	} else {
-		data, err = MarshalIndent(v, e.prefix, e.indent)
-	}
-
+	result, err := marshalValue(reflect.ValueOf(v))
 	if err != nil {
 		return err
 	}
 
-	// Write the data
-	_, err = e.writer.Write(data)
-	if err != nil {
-		return err
+	enc := json.NewEncoder(e.writer)
+	enc.SetEscapeHTML(e.escapeHTML)
+	if e.indent != "" {
+		enc.SetIndent(e.prefix, e.indent)
 	}
-
-	// Write newline (standard library behavior)
-	_, err = e.writer.Write([]byte("\n"))
-	return err
+	return enc.Encode(result)
 }
 
 // SetIndent instructs the encoder to format each subsequent encoded value

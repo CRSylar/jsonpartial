@@ -187,7 +187,7 @@ encoder.SetIndent("prefix:", "  ")
 go test ./...
 ```
 
-All 58 tests passing.
+All 75+ tests passing.
 
 ## Limitations
 

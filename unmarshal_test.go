@@ -376,6 +376,33 @@ func TestUnmarshalEmptyJSON(t *testing.T) {
 	}
 }
 
+type unmarshalerStruct struct {
+	Value string
+}
+
+func (u *unmarshalerStruct) UnmarshalJSON(data []byte) error {
+	var m map[string]string
+	if err := json.Unmarshal(data, &m); err != nil {
+		return err
+	}
+	u.Value = m["custom"]
+	return nil
+}
+
+func TestUnmarshalerInterface(t *testing.T) {
+	data := []byte(`{"custom": "from-marshalonly"}`)
+
+	var u unmarshalerStruct
+	err := Unmarshal(data, &u)
+	if err != nil {
+		t.Fatalf("Unmarshal with Unmarshaler failed: %v", err)
+	}
+
+	if u.Value != "from-marshalonly" {
+		t.Errorf("Expected Value 'from-marshalonly', got %q", u.Value)
+	}
+}
+
 func TestUnmarshalPartialFields(t *testing.T) {
 	// JSON with only some fields
 	data := []byte(`{

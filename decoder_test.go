@@ -365,3 +365,26 @@ func TestDecoderPrimitive(t *testing.T) {
 		t.Errorf("Expected BoolField to be true, got %v", prim.BoolField)
 	}
 }
+
+func TestDecoderInputOffset(t *testing.T) {
+	jsonData := `{"name": "first"}{"name": "second"}`
+	decoder := NewDecoder(strings.NewReader(jsonData))
+
+	if offset := decoder.InputOffset(); offset != 0 {
+		t.Errorf("Expected initial offset 0, got %d", offset)
+	}
+
+	var s1 Simple
+	if err := decoder.Decode(&s1); err != nil {
+		t.Fatalf("First Decode failed: %v", err)
+	}
+
+	offset := decoder.InputOffset()
+	if offset <= 0 {
+		t.Errorf("Expected offset > 0 after decode, got %d", offset)
+	}
+
+	if !decoder.More() {
+		t.Error("Expected more data after first decode")
+	}
+}
