@@ -337,7 +337,7 @@ func TestFilterFieldByKind_NonContainerDeletesMarshalonly(t *testing.T) {
 	ft := reflect.TypeOf(FilterFieldTest{})
 	passwordField, _ := ft.FieldByName("Password")
 
-	err := filterFieldByKind(rawMap, "password", passwordField, FieldTag{HasMarshalOnly: true})
+	err := filterFieldByKind(rawMap, "password", passwordField.Type, FieldTag{HasMarshalOnly: true})
 	if err != nil {
 		t.Fatalf("filterFieldByKind() unexpected error: %v", err)
 	}
@@ -358,7 +358,7 @@ func TestFilterFieldByKind_NonContainerKeepsNormal(t *testing.T) {
 	ft := reflect.TypeOf(FilterFieldTest{})
 	nameField, _ := ft.FieldByName("Name")
 
-	err := filterFieldByKind(rawMap, "name", nameField, FieldTag{Name: "name"})
+	err := filterFieldByKind(rawMap, "name", nameField.Type, FieldTag{Name: "name"})
 	if err != nil {
 		t.Fatalf("filterFieldByKind() unexpected error: %v", err)
 	}
@@ -376,7 +376,7 @@ func TestFilterFieldByKind_StructFieldSkipsDeletion(t *testing.T) {
 	ft := reflect.TypeOf(FilterContainerFields{})
 	itemField, _ := ft.FieldByName("Item")
 
-	err := filterFieldByKind(rawMap, "item", itemField, FieldTag{Name: "item", HasMarshalOnly: true})
+	err := filterFieldByKind(rawMap, "item", itemField.Type, FieldTag{Name: "item", HasMarshalOnly: true})
 	if err != nil {
 		t.Fatalf("filterFieldByKind() unexpected error: %v", err)
 	}

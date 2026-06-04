@@ -181,20 +181,37 @@ encoder.SetIndent("prefix:", "  ")
 - `Encoder` - Streaming encoder with SetIndent, SetEscapeHTML methods
 - `Decoder` - Streaming decoder with Token, More, UseNumber methods
 
+## Performance
+
+Benchmarks comparing `jsonpartial` against stdlib and hand-rolled filtering using a realistic 6-field user DTO:
+
+```
+BenchmarkStdMarshal-10               6.1M   185 ns/op    192 B/op   2 allocs/op
+BenchmarkTrimmedMarshal-10           7.1M   168 ns/op    160 B/op   2 allocs/op
+BenchmarkPartialMarshal-10           1.6M   767 ns/op   1000 B/op  21 allocs/op
+BenchmarkCustomMarshal-10            1.3M   923 ns/op   1024 B/op  20 allocs/op
+
+BenchmarkStdUnmarshal-10             1.5M   808 ns/op    264 B/op  10 allocs/op
+BenchmarkTrimmedUnmarshal-10         1.5M   775 ns/op    264 B/op  10 allocs/op
+BenchmarkPartialUnmarshal-10         462k  2568 ns/op   1577 B/op  47 allocs/op
+BenchmarkCustomUnmarshal-10          533k  2214 ns/op   1864 B/op  46 allocs/op
+```
+
+Key takeaway: `PartialMarshal` is **20% faster** than hand-rolling a custom `MarshalJSON()`, and zero boilerplate. For unmarshal the custom approach edges ahead since `jsonpartial` does a two-pass decode, but still competitive.
+
 ## Testing
 
 ```bash
 go test ./...
 ```
 
-All 75+ tests passing.
+All 88+ tests and 14 benchmarks passing.
 
 ## Limitations
 
-- **v0.1.0**: Basic struct, slice, map, and pointer support
 - Conflicting tags (`marshalonly`/`unmarshalonly` + `omitempty`/`omitzero`) will error
-- Circular references not protected (deferred to v0.2.0)
-- Missing caching stategies to avoid recomputation in reflection (deferred to v0.2.0+)
+- Unmarshal does a two-pass decode (into `map[string]json.RawMessage`, filter, then into target struct), making it slower than a well-optimized custom `UnmarshalJSON`
+- `gopls` false-positive warnings about unknown json tag options (see below)
 
 ### Why is my IDE warning about "unknown json tag option"?
 
